@@ -1,0 +1,1869 @@
+{
+  "c0f46768d12082c74c6e81f53af14e49a58f1d6341e104865d439e2b146b3f96": {
+    "name": "quality-drift",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_late": 150
+      },
+      "base_accuracy_bp": 8800,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.35,
+      "length_ratio_bp": 10000,
+      "name": "quality-drift",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Aggressive 4-bit KV with small quality losses",
+    "variant": 2
+  },
+  "119bafe303b74ebb8a2f31a5d3d99e86e0df1cc45cd1ad50a7bc32ceeb58ad3e": {
+    "name": "fragmentation-aware-allocator",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "fragmentation-aware-allocator",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.8
+    },
+    "simulated": true,
+    "title": "Fragmentation-aware block allocation",
+    "variant": 4
+  },
+  "9af036acb39579892aa9ce6039be39a9ab52a79b10380bd3fc6af11ef2e214c5": {
+    "name": "decode-kernel-speedup",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.3,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "decode-kernel-speedup",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Faster decode attention kernel",
+    "variant": 4
+  },
+  "7c2e89093fd9d310a4fc195d9febb3ddb975206af604d8723e82102ca97b399e": {
+    "name": "kv8-conversation-retention",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 40
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.6,
+      "length_ratio_bp": 10000,
+      "name": "kv8-conversation-retention",
+      "retention_bonus": 0.25,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "8-bit KV entries with conversation-aware retention",
+    "variant": 4
+  },
+  "a5a4ec006c30f9d34c84ddc4dc82fa3ce4a24bb1c1739c28010c5e5da0059678": {
+    "name": "native-paged-kv-kernel",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "native-paged-kv-kernel",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 2.6
+    },
+    "simulated": true,
+    "title": "Native paged-KV packing kernel",
+    "variant": 4
+  },
+  "37009e07939f445d73beef1ba50a13bd88fdeed947bc447a09c956d2f485128a": {
+    "name": "quality-drift",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_late": 150
+      },
+      "base_accuracy_bp": 8800,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.35,
+      "length_ratio_bp": 10000,
+      "name": "quality-drift",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Aggressive 4-bit KV with small quality losses",
+    "variant": 10
+  },
+  "b41c2af29efaabe4a28afc40930dc141d0afb4fe3d30eec9beef601c6a5b56e4": {
+    "name": "fragmentation-aware-allocator",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "fragmentation-aware-allocator",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.8
+    },
+    "simulated": true,
+    "title": "Fragmentation-aware block allocation",
+    "variant": 6
+  },
+  "ab4a7867b024bcaca8a01edee950b453c1d840c484246b8b26b8fde56c408b64": {
+    "name": "kv8-conversation-retention",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 40
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.6,
+      "length_ratio_bp": 10000,
+      "name": "kv8-conversation-retention",
+      "retention_bonus": 0.25,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "8-bit KV entries with conversation-aware retention",
+    "variant": 9
+  },
+  "47038508f58fb00af36fc298220f62e586548ea3097d427ba203760382996c04": {
+    "name": "quality-drift",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_late": 150
+      },
+      "base_accuracy_bp": 8800,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.35,
+      "length_ratio_bp": 10000,
+      "name": "quality-drift",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Aggressive 4-bit KV with small quality losses",
+    "variant": 8
+  },
+  "100e4af3660053aa79f9b0f509daacc7d517074db3147a2fff88ca5d87f50625": {
+    "name": "evict-quarter",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 1900,
+        "position_middle": 700
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.25,
+      "length_ratio_bp": 10000,
+      "name": "evict-quarter",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Evict to a quarter of the cache",
+    "variant": 7
+  },
+  "8b53703c44fe5fa25c08b801039b15a14c065d7a807ea8d20df399f6ab8083d1": {
+    "name": "build-breaks",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "build-breaks",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": "build_failure",
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Patch that does not build",
+    "variant": 8
+  },
+  "aae51f2851a6b03803add3e867ae6acd21022be9b4c3f722ba68d812d2af8529": {
+    "name": "native-paged-kv-kernel",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "native-paged-kv-kernel",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 2.6
+    },
+    "simulated": true,
+    "title": "Native paged-KV packing kernel",
+    "variant": 10
+  },
+  "935f55d41434b8c9207c916d5abbe574a1f7725a62b53245759ffb8af8ac1d66": {
+    "name": "native-paged-kv-kernel",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "native-paged-kv-kernel",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 2.6
+    },
+    "simulated": true,
+    "title": "Native paged-KV packing kernel",
+    "variant": 8
+  },
+  "4eb9ab8f3bcde7a2d2b1f3aa65c93b0b5e87202378211177f4bbab4c7d6c425c": {
+    "name": "evict-quarter",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 1900,
+        "position_middle": 700
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.25,
+      "length_ratio_bp": 10000,
+      "name": "evict-quarter",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Evict to a quarter of the cache",
+    "variant": 1
+  },
+  "f8e0e582b8b918b900a6c9fa5837a0e8f222b21f877a105eb2f315750716af49": {
+    "name": "evict-quarter",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 1900,
+        "position_middle": 700
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.25,
+      "length_ratio_bp": 10000,
+      "name": "evict-quarter",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Evict to a quarter of the cache",
+    "variant": 10
+  },
+  "2cb75f025cc4c1e09f535f9bc47d6b2f62f7559ebb73571c3b21b7e3db521539": {
+    "name": "native-paged-kv-kernel",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "native-paged-kv-kernel",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 2.6
+    },
+    "simulated": true,
+    "title": "Native paged-KV packing kernel",
+    "variant": 7
+  },
+  "ed16ea1593bb062ec1943f11f3e6612988f9d93bd9a015c67c7384d2bbc6ded1": {
+    "name": "decode-kernel-speedup",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.3,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "decode-kernel-speedup",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Faster decode attention kernel",
+    "variant": 9
+  },
+  "29d09122d90f6b0d84b1ab96215fe20cf1c131e3f8a7a86aab05bbc9ea2948f9": {
+    "name": "quality-drift",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_late": 150
+      },
+      "base_accuracy_bp": 8800,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.35,
+      "length_ratio_bp": 10000,
+      "name": "quality-drift",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Aggressive 4-bit KV with small quality losses",
+    "variant": 11
+  },
+  "8b91648b4850447395a42cfab8e311a57143df0a5c26df506b53d5f2ab8ddbec": {
+    "name": "kv8-conversation-retention",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 40
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.6,
+      "length_ratio_bp": 10000,
+      "name": "kv8-conversation-retention",
+      "retention_bonus": 0.25,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "8-bit KV entries with conversation-aware retention",
+    "variant": 0
+  },
+  "d736a5e3e64915b4fc025c8c7831f77a373da4516074735342fc8eeb1bc6fb08": {
+    "name": "decode-kernel-speedup",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.3,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "decode-kernel-speedup",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Faster decode attention kernel",
+    "variant": 11
+  },
+  "2b32af27b8b2a03945aae50f1edf797a316d622e9b407530a6d7f056f552c8c4": {
+    "name": "native-paged-kv-kernel",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "native-paged-kv-kernel",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 2.6
+    },
+    "simulated": true,
+    "title": "Native paged-KV packing kernel",
+    "variant": 9
+  },
+  "60819e8e35baf48aff0fc75309ee0df8323f7d7d9bf4a301087171ecf7150a36": {
+    "name": "native-paged-kv-kernel",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "native-paged-kv-kernel",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 2.6
+    },
+    "simulated": true,
+    "title": "Native paged-KV packing kernel",
+    "variant": 0
+  },
+  "fb57797c57026b3704742913cb05c0eed59f7240c34dd31660ad80d13c6d8dc1": {
+    "name": "evict-quarter",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 1900,
+        "position_middle": 700
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.25,
+      "length_ratio_bp": 10000,
+      "name": "evict-quarter",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Evict to a quarter of the cache",
+    "variant": 6
+  },
+  "eccaad4ebf360bcba95f415fe30623a26e0f3a194a960ed93b821f9c07775068": {
+    "name": "kv8-conversation-retention",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 40
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.6,
+      "length_ratio_bp": 10000,
+      "name": "kv8-conversation-retention",
+      "retention_bonus": 0.25,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "8-bit KV entries with conversation-aware retention",
+    "variant": 6
+  },
+  "611cd80c7355c03a3caa9fe5f23acee37f9747033c57a794f94ac8186aa14cb8": {
+    "name": "decode-kernel-speedup",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.3,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "decode-kernel-speedup",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Faster decode attention kernel",
+    "variant": 8
+  },
+  "2f1461f72c2d80d65c1ca7dc7366905b187fab1cae11fc92f1c4dde56dbf68db": {
+    "name": "native-paged-kv-kernel",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "native-paged-kv-kernel",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 2.6
+    },
+    "simulated": true,
+    "title": "Native paged-KV packing kernel",
+    "variant": 6
+  },
+  "8c94faf7497665f30f1a5e5f357f3a75664bd900cf9015387b1e3a0e252c216b": {
+    "name": "kv8-conversation-retention",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 40
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.6,
+      "length_ratio_bp": 10000,
+      "name": "kv8-conversation-retention",
+      "retention_bonus": 0.25,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "8-bit KV entries with conversation-aware retention",
+    "variant": 2
+  },
+  "6d4f0aa018e5842a06ac0cc7baa3751ed810e1ba7ce01292db36cff6c5483a23": {
+    "name": "evict-quarter",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 1900,
+        "position_middle": 700
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.25,
+      "length_ratio_bp": 10000,
+      "name": "evict-quarter",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Evict to a quarter of the cache",
+    "variant": 2
+  },
+  "6521256e4fcbd9964444be19f68711a929d2aad424cf25b64348f3bda0efc6ef": {
+    "name": "evict-quarter",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 1900,
+        "position_middle": 700
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.25,
+      "length_ratio_bp": 10000,
+      "name": "evict-quarter",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Evict to a quarter of the cache",
+    "variant": 9
+  },
+  "46da5b83d435470a6a5ef0b9431d74657d047baac1c55366abd6fad23cee3505": {
+    "name": "decode-kernel-speedup",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.3,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "decode-kernel-speedup",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Faster decode attention kernel",
+    "variant": 0
+  },
+  "e238df42b0b0d7f25053d84edd6ec077b110614e0e43c38291b62e4f3d8b6a51": {
+    "name": "fragmentation-aware-allocator",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "fragmentation-aware-allocator",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.8
+    },
+    "simulated": true,
+    "title": "Fragmentation-aware block allocation",
+    "variant": 11
+  },
+  "9fb81361f73a49410c0ba3d06ed6bcc913505bee70222da993c01e339a4fc196": {
+    "name": "fragmentation-aware-allocator",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "fragmentation-aware-allocator",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.8
+    },
+    "simulated": true,
+    "title": "Fragmentation-aware block allocation",
+    "variant": 5
+  },
+  "4fcc3deccd8244db46e791415369dd4c9fc137342f461907e9bc329be8346af0": {
+    "name": "quality-drift",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_late": 150
+      },
+      "base_accuracy_bp": 8800,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.35,
+      "length_ratio_bp": 10000,
+      "name": "quality-drift",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Aggressive 4-bit KV with small quality losses",
+    "variant": 7
+  },
+  "c8dddf232e0b697ed3fbc5195fa0da9d8f4ea0bca2d3dabfd0d9b4cede101f27": {
+    "name": "native-paged-kv-kernel",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "native-paged-kv-kernel",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 2.6
+    },
+    "simulated": true,
+    "title": "Native paged-KV packing kernel",
+    "variant": 3
+  },
+  "25ce4323b64ccc47751e0a4d9549e86eff4bd43956a2e85ed16340d9913eb992": {
+    "name": "quality-drift",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_late": 150
+      },
+      "base_accuracy_bp": 8800,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.35,
+      "length_ratio_bp": 10000,
+      "name": "quality-drift",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Aggressive 4-bit KV with small quality losses",
+    "variant": 3
+  },
+  "f25f6ab0742ea97a06e40a3a48902d3c7841c3f81f8ae987d241b9dc13d7b364": {
+    "name": "fragmentation-aware-allocator",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "fragmentation-aware-allocator",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.8
+    },
+    "simulated": true,
+    "title": "Fragmentation-aware block allocation",
+    "variant": 9
+  },
+  "0843a6fd278621673dcfe6f4eb4dc289ad483e7df4a21fc79ef709f8ce8b8f51": {
+    "name": "fragmentation-aware-allocator",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "fragmentation-aware-allocator",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.8
+    },
+    "simulated": true,
+    "title": "Fragmentation-aware block allocation",
+    "variant": 0
+  },
+  "a14168c684167d4ed3c9a5ff6e7404b88f51c65da22bb0df29f7b8548ab6bf02": {
+    "name": "build-breaks",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "build-breaks",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": "build_failure",
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Patch that does not build",
+    "variant": 3
+  },
+  "3fc657ec268928196a27e31697194f4f854ceca4146473e2ca9fd4c57a51c848": {
+    "name": "evict-quarter",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 1900,
+        "position_middle": 700
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.25,
+      "length_ratio_bp": 10000,
+      "name": "evict-quarter",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Evict to a quarter of the cache",
+    "variant": 5
+  },
+  "2f776aff4c0d7dc4459a9360cc83a20db6ac166ab41982b3ac36b9187bacddcb": {
+    "name": "kv8-conversation-retention",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 40
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.6,
+      "length_ratio_bp": 10000,
+      "name": "kv8-conversation-retention",
+      "retention_bonus": 0.25,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "8-bit KV entries with conversation-aware retention",
+    "variant": 5
+  },
+  "a3e685683d4f269885300044f9b63596d4ed35e86edcc4e6550662fd00444728": {
+    "name": "native-paged-kv-kernel",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "native-paged-kv-kernel",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 2.6
+    },
+    "simulated": true,
+    "title": "Native paged-KV packing kernel",
+    "variant": 5
+  },
+  "6404e587669f9873b17f3760ba70eb18ebb042e6b7c82799f8c9b4d502987219": {
+    "name": "quality-drift",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_late": 150
+      },
+      "base_accuracy_bp": 8800,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.35,
+      "length_ratio_bp": 10000,
+      "name": "quality-drift",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Aggressive 4-bit KV with small quality losses",
+    "variant": 4
+  },
+  "f330f494b37e2804627d9d8c43868603b6af6da1d1693e983b81f18754d78eba": {
+    "name": "fragmentation-aware-allocator",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "fragmentation-aware-allocator",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.8
+    },
+    "simulated": true,
+    "title": "Fragmentation-aware block allocation",
+    "variant": 2
+  },
+  "6d5500aa505243b8cab1772c38ea0070c4df5de33f5604a7055b83697a994a46": {
+    "name": "evict-quarter",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 1900,
+        "position_middle": 700
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.25,
+      "length_ratio_bp": 10000,
+      "name": "evict-quarter",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Evict to a quarter of the cache",
+    "variant": 8
+  },
+  "909621621f862d6747fc58a5ef76ba749bb33d4f6802ca876662e25f049d1ada": {
+    "name": "build-breaks",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "build-breaks",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": "build_failure",
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Patch that does not build",
+    "variant": 9
+  },
+  "8f89799c3da7bb58813652be209facc710a6032598e45725a59bf6fbd8b4fa58": {
+    "name": "build-breaks",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "build-breaks",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": "build_failure",
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Patch that does not build",
+    "variant": 6
+  },
+  "45090f1dbcb21a25d935a3b60d4e83ed10241bf10d9e93411b21f90bc6646394": {
+    "name": "fragmentation-aware-allocator",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "fragmentation-aware-allocator",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.8
+    },
+    "simulated": true,
+    "title": "Fragmentation-aware block allocation",
+    "variant": 7
+  },
+  "db3e7e709936e9c0d4eb2277d9aeae2c98ef738ceb609d8701ec19fa897c04a8": {
+    "name": "decode-kernel-speedup",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.3,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "decode-kernel-speedup",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Faster decode attention kernel",
+    "variant": 2
+  },
+  "c14dc8fefb94c041437c700b267c996935f80a6588cb0c09f798c41897b52beb": {
+    "name": "native-paged-kv-kernel",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "native-paged-kv-kernel",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 2.6
+    },
+    "simulated": true,
+    "title": "Native paged-KV packing kernel",
+    "variant": 1
+  },
+  "5100680cb1657b71c10191b1e614e7c59226a949a3b4df215c3175f8be0bf5d8": {
+    "name": "quality-drift",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_late": 150
+      },
+      "base_accuracy_bp": 8800,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.35,
+      "length_ratio_bp": 10000,
+      "name": "quality-drift",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Aggressive 4-bit KV with small quality losses",
+    "variant": 0
+  },
+  "bb5817cec5fddd9226ebe518014fee5fb49821e925fb7bafb138c8dbf2f8f135": {
+    "name": "quality-drift",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_late": 150
+      },
+      "base_accuracy_bp": 8800,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.35,
+      "length_ratio_bp": 10000,
+      "name": "quality-drift",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Aggressive 4-bit KV with small quality losses",
+    "variant": 5
+  },
+  "_baseline": {
+    "name": "champion-v0-tuned",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "champion-v0-tuned",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true
+  },
+  "720d3b41fddef71907ea0fb9041f5080a4f7e1e252292b4aaf9cff623b8dc0f2": {
+    "name": "build-breaks",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "build-breaks",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": "build_failure",
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Patch that does not build",
+    "variant": 5
+  },
+  "9fb410b8b6205ee5331ee447dc30879de142354565a078b42c5be9bfc552458c": {
+    "name": "quality-drift",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_late": 150
+      },
+      "base_accuracy_bp": 8800,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.35,
+      "length_ratio_bp": 10000,
+      "name": "quality-drift",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Aggressive 4-bit KV with small quality losses",
+    "variant": 9
+  },
+  "b90748b5caf55307966dd38541f287aac9c5cb9c406c5aaa22c7ea06e8f112fb": {
+    "name": "build-breaks",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "build-breaks",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": "build_failure",
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Patch that does not build",
+    "variant": 0
+  },
+  "7477b456c09b2b051f21f5ba59be52a9dbccfcb581889e57630f19d12fb76199": {
+    "name": "build-breaks",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "build-breaks",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": "build_failure",
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Patch that does not build",
+    "variant": 7
+  },
+  "313f380d2fa6ba09b30ff9f2a6d0c5eea51e2ecd501baa5ef189acb730a5dec5": {
+    "name": "fragmentation-aware-allocator",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "fragmentation-aware-allocator",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.8
+    },
+    "simulated": true,
+    "title": "Fragmentation-aware block allocation",
+    "variant": 10
+  },
+  "6cc8a2a2943192e594e08c457ca64424cd0b66d07b7147edcf7b83f90b9b7971": {
+    "name": "decode-kernel-speedup",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.3,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "decode-kernel-speedup",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Faster decode attention kernel",
+    "variant": 6
+  },
+  "f96110e4a5866fed9b5164c38a282d78ef45f54f27b13b48cbbf8fa22a32aa45": {
+    "name": "decode-kernel-speedup",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.3,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "decode-kernel-speedup",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Faster decode attention kernel",
+    "variant": 3
+  },
+  "b1a0186ac858351221593c789b59c20a7da2bf4e9869f53e5899905401d39f6a": {
+    "name": "evict-quarter",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 1900,
+        "position_middle": 700
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.25,
+      "length_ratio_bp": 10000,
+      "name": "evict-quarter",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Evict to a quarter of the cache",
+    "variant": 4
+  },
+  "878ba35999616c0b7e255b7efa35bb3d025e4c635dcb47bc24b0cb0f29384a04": {
+    "name": "build-breaks",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "build-breaks",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": "build_failure",
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Patch that does not build",
+    "variant": 2
+  },
+  "6b5c1ae15d1d683d43bb9e26546693668efb75ae1ac9860df7e590111d18789b": {
+    "name": "kv8-conversation-retention",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 40
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.6,
+      "length_ratio_bp": 10000,
+      "name": "kv8-conversation-retention",
+      "retention_bonus": 0.25,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "8-bit KV entries with conversation-aware retention",
+    "variant": 1
+  },
+  "2cc14608c1330b279bd9e7e792b9901422f790e5c41d783c878f4780583bad9f": {
+    "name": "build-breaks",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "build-breaks",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": "build_failure",
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Patch that does not build",
+    "variant": 4
+  },
+  "a6930610601983ece57d32a958d628f54a5ee2e3b242b099fff2060d7d34c160": {
+    "name": "fragmentation-aware-allocator",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "fragmentation-aware-allocator",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.8
+    },
+    "simulated": true,
+    "title": "Fragmentation-aware block allocation",
+    "variant": 3
+  },
+  "20210560e9442973afb414375beae7950a6b5e19bcac3cf450770c40aa3b3a4b": {
+    "name": "kv8-conversation-retention",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 40
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.6,
+      "length_ratio_bp": 10000,
+      "name": "kv8-conversation-retention",
+      "retention_bonus": 0.25,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "8-bit KV entries with conversation-aware retention",
+    "variant": 8
+  },
+  "3b8947d2f8067933f384d577df630fe5dc3075c8c10b64e9880b7cabe99f9f2e": {
+    "name": "build-breaks",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "build-breaks",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": "build_failure",
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Patch that does not build",
+    "variant": 1
+  },
+  "d84ee04a712a97e0aefe20ee8f2a8dc419025bf585a19ff33c995ddd57710376": {
+    "name": "fragmentation-aware-allocator",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "fragmentation-aware-allocator",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.8
+    },
+    "simulated": true,
+    "title": "Fragmentation-aware block allocation",
+    "variant": 8
+  },
+  "61f1ef88ddcafbce5da9d0d64abd749b73e91e6145868d191aa528883f440256": {
+    "name": "evict-quarter",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 1900,
+        "position_middle": 700
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.25,
+      "length_ratio_bp": 10000,
+      "name": "evict-quarter",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Evict to a quarter of the cache",
+    "variant": 3
+  },
+  "5f9ad614d635f6d2f82bfb4881f13db4f2fb76f8f2fa4459b3f5cf92e51460ca": {
+    "name": "kv8-conversation-retention",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 40
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.6,
+      "length_ratio_bp": 10000,
+      "name": "kv8-conversation-retention",
+      "retention_bonus": 0.25,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "8-bit KV entries with conversation-aware retention",
+    "variant": 10
+  },
+  "aaf72a7b08d394cf42774e69598785deabc505ff59086e3d2f17570bd5c00739": {
+    "name": "decode-kernel-speedup",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.3,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "decode-kernel-speedup",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Faster decode attention kernel",
+    "variant": 5
+  },
+  "022395f10584f3c7b985361a1968da5e838437338c1d8c8f5d6b123911ee40c1": {
+    "name": "quality-drift",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_late": 150
+      },
+      "base_accuracy_bp": 8800,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.35,
+      "length_ratio_bp": 10000,
+      "name": "quality-drift",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Aggressive 4-bit KV with small quality losses",
+    "variant": 1
+  },
+  "2d362cc182b7b659027e32edc3e2fa6b9ab6cfc7c03c074e8a53e6de2d0d3040": {
+    "name": "decode-kernel-speedup",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.3,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "decode-kernel-speedup",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Faster decode attention kernel",
+    "variant": 10
+  },
+  "e5f6d50eb7fbbdd9412d81fcae5e3be57ccf1e6437f9b889c084e75e7f251f9c": {
+    "name": "native-paged-kv-kernel",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "native-paged-kv-kernel",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 2.6
+    },
+    "simulated": true,
+    "title": "Native paged-KV packing kernel",
+    "variant": 2
+  },
+  "6648f2b580520c891040d1dbcc6282c93fb49e1c0831c4dfe50ee7e5c8a0080b": {
+    "name": "decode-kernel-speedup",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.3,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "decode-kernel-speedup",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Faster decode attention kernel",
+    "variant": 7
+  },
+  "d55f5973f96d9496649f901a2a8d1204d0423744cc4ea12f48cdfc6a98169a2e": {
+    "name": "quality-drift",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_late": 150
+      },
+      "base_accuracy_bp": 8800,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.35,
+      "length_ratio_bp": 10000,
+      "name": "quality-drift",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Aggressive 4-bit KV with small quality losses",
+    "variant": 6
+  },
+  "e13c6ef657324ba8125f5f9b7516db7e9393108a50c846e96409b52e8a74e9aa": {
+    "name": "kv8-conversation-retention",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 40
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.6,
+      "length_ratio_bp": 10000,
+      "name": "kv8-conversation-retention",
+      "retention_bonus": 0.25,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "8-bit KV entries with conversation-aware retention",
+    "variant": 11
+  },
+  "f8b152dd68ddd6ebb5e740b921f9cbc5a12be1c3debe3fb2edcbda4aa4491e7c": {
+    "name": "kv8-conversation-retention",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 40
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.6,
+      "length_ratio_bp": 10000,
+      "name": "kv8-conversation-retention",
+      "retention_bonus": 0.25,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "8-bit KV entries with conversation-aware retention",
+    "variant": 7
+  },
+  "f9593235a363916f143efc320d4aca3d995bf664b41ded81d8c42221e7de2f72": {
+    "name": "native-paged-kv-kernel",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "native-paged-kv-kernel",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 2.6
+    },
+    "simulated": true,
+    "title": "Native paged-KV packing kernel",
+    "variant": 11
+  },
+  "229480a8a0ae476d0c01e70c5c7a07b9a362ee1248b7d58f138f1618f44e41f3": {
+    "name": "evict-quarter",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 1900,
+        "position_middle": 700
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.25,
+      "length_ratio_bp": 10000,
+      "name": "evict-quarter",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Evict to a quarter of the cache",
+    "variant": 0
+  },
+  "b072fe36854f0ffa7335c6bae73549857493645c273627159277d79a35f8a144": {
+    "name": "build-breaks",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "build-breaks",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": "build_failure",
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Patch that does not build",
+    "variant": 10
+  },
+  "f12d8362e801473f7b1c624e7fa950f5ecb0034368a74b9b8890b382b88bebc8": {
+    "name": "kv8-conversation-retention",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 40
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.6,
+      "length_ratio_bp": 10000,
+      "name": "kv8-conversation-retention",
+      "retention_bonus": 0.25,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "8-bit KV entries with conversation-aware retention",
+    "variant": 3
+  },
+  "957e09d84685ffac5a9403b83d0bd3356fbc6e4a2799748f0768c5dca1202f08": {
+    "name": "evict-quarter",
+    "params": {
+      "accuracy_loss_bp": {
+        "position_early": 1900,
+        "position_middle": 700
+      },
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 0.25,
+      "length_ratio_bp": 10000,
+      "name": "evict-quarter",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Evict to a quarter of the cache",
+    "variant": 11
+  },
+  "baec8e0b05e3961f5b7a32cf832c463aa2baac2291e25b7bb3ea7cc0c4ca7146": {
+    "name": "fragmentation-aware-allocator",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "fragmentation-aware-allocator",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.8
+    },
+    "simulated": true,
+    "title": "Fragmentation-aware block allocation",
+    "variant": 1
+  },
+  "a881812f9a034238e3629495b64425c7aea2eb176b26e58b8953b15914202827": {
+    "name": "decode-kernel-speedup",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.3,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "decode-kernel-speedup",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": null,
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Faster decode attention kernel",
+    "variant": 1
+  },
+  "f9b8b6b9ccb5e65ca96d01006634539deb7a83fb266e7abac76a0af79b7e2adb": {
+    "name": "build-breaks",
+    "params": {
+      "accuracy_loss_bp": {},
+      "base_accuracy_bp": 9100,
+      "compute_speedup": 1.0,
+      "crash_under_load": false,
+      "decode_overhead": 1.0,
+      "exceeds_memory_ceiling": false,
+      "kv_factor": 1.0,
+      "length_ratio_bp": 10000,
+      "name": "build-breaks",
+      "retention_bonus": 0.0,
+      "review_flag": null,
+      "screen_failure": "build_failure",
+      "usable_factor": 1.0
+    },
+    "simulated": true,
+    "title": "Patch that does not build",
+    "variant": 11
+  }
+}

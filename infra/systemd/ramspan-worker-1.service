@@ -1,0 +1,18 @@
+[Unit]
+Description=RamSpan simulated evaluation worker w-op-1 (trusted demo fixtures only)
+After=ramspan-api.service
+Wants=ramspan-api.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ramspan
+EnvironmentFile=/etc/ramspan/ramspan.env
+Environment=RAMSPAN_WORKER_ID=w-op-1
+Environment=RAMSPAN_WORKER_KEY_URI=//RamSpanDemoWorkerOne
+ExecStart=/opt/ramspan/.venv/bin/ramspan-worker
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

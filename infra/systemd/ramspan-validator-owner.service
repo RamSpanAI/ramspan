@@ -1,0 +1,15 @@
+[Unit]
+Description=RamSpan operator-run validator (demo): submits the weights its own evaluation produced
+After=ramspan-api.service
+Wants=ramspan-api.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ramspan
+ExecStart=/opt/ramspan/.venv/bin/ramspan-validator --api http://127.0.0.1:8787 --key-uri //RamSpanDemoValidatorOperator --state /var/lib/ramspan/validator-owner.json
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

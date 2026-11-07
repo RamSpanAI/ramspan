@@ -1,0 +1,15 @@
+[Unit]
+Description=RamSpan web app (loopback only; reach it over an SSH tunnel)
+After=ramspan-api.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ramspan/apps/web
+Environment=RAMSPAN_API_ORIGIN=http://127.0.0.1:8787
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/npm run start
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
