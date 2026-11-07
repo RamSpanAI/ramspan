@@ -1,4 +1,4 @@
-"""The signed weight result the owner publishes and every validator checks and submits."""
+"""The signed weight result the operator publishes and every validator checks and submits."""
 
 import pytest
 from ramspan_protocol.weight_document import (

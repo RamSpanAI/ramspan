@@ -6,7 +6,7 @@ Wants=ramspan-api.service
 [Service]
 Type=simple
 WorkingDirectory=/opt/ramspan
-ExecStart=/opt/ramspan/.venv/bin/ramspan-validator --api http://127.0.0.1:8787 --key-uri //RamSpanDemoValidatorOperator --state /var/lib/ramspan/validator-owner.json
+ExecStart=/opt/ramspan/.venv/bin/ramspan-validator --api http://127.0.0.1:8787 --key-uri //RamSpanDemoValidatorOperator --state /var/lib/ramspan/validator-operator.json
 Restart=always
 RestartSec=10
 NoNewPrivileges=true
