@@ -1,6 +1,6 @@
 # Public demo: the hosted site and its live backend
 
-The hosted site (https://ramspan.vercel.app) is the web app on Vercel. Everything behind it — the API,
+The hosted site (https://ramspan.com) is the web app on Vercel. Everything behind it — the API,
 PostgreSQL, the controller and two simulated workers — runs on the operator's host. Visitors see the same
 live competition as the local stack. The site only reads: it has no sign-in, and taking part happens
 from the command line (`ramspan-miner`, `ramspan-worker`), each with its own key.
@@ -40,9 +40,10 @@ the API, so there is no proxy route to abuse.
 | Settings | `/etc/ramspan/ramspan.env` (from `infra/ramspan.env.example`) | root only |
 | Proxy key | `/etc/ramspan/proxy.key` and `/etc/nginx/ramspan/proxy-key.conf` | root only, never in git |
 | Hosted web app | Vercel team `analyzify360`, project `ramspan` | Vercel |
+| Domain | `ramspan.com` (DNS at Porkbun); `www.ramspan.com` and `ramspan.vercel.app` redirect to it | Porkbun, Vercel |
 
 Vercel project environment (production): `RAMSPAN_API_ORIGIN=https://203.0.113.10:8788`,
-`RAMSPAN_PROXY_KEY` (sensitive), `RAMSPAN_PUBLIC_ORIGIN=https://ramspan.vercel.app`. Without
+`RAMSPAN_PROXY_KEY` (sensitive), `RAMSPAN_PUBLIC_ORIGIN=https://ramspan.com`. Without
 `RAMSPAN_API_ORIGIN` the hosted site falls back to the read-only snapshot preview.
 
 ## The IP certificate

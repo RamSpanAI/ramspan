@@ -18,7 +18,7 @@ This repository is the RamSpan subnet: the miner tool, the operator's evaluation
 weight-setting program, and the operator's intake, queue, controller, API and website. It runs in two modes,
 chosen by configuration:
 
-- **Simulation mode** (`RAMSPAN_ENV=demo`), which the public demo at https://ramspan.vercel.app uses: a
+- **Simulation mode** (`RAMSPAN_ENV=demo`), which the public demo at https://ramspan.com uses: a
   deterministic dev chain, a simulated beacon and simulated GPU workers, so the whole competition can be
   run end to end on one machine. Every number that comes from the simulation is labelled as such.
 - **Network mode** (`RAMSPAN_ENV=testnet`, then mainnet): the worker's VFIO provider runs candidates in a
@@ -38,7 +38,7 @@ chosen by configuration:
 
 ## Public demo
 
-The hosted site, https://ramspan.vercel.app, is the web app on Vercel reading a live backend on the
+The hosted site, https://ramspan.com, is the web app on Vercel reading a live backend on the
 operator's host: the same competition as the local stack, updated live. The site is read-only and has no
 sign-in. Miners submit with `ramspan-miner`, validators set weights with `ramspan-validator`, and the operator's
 evaluation workers run `ramspan-worker`. How it is wired, secured and operated is in
