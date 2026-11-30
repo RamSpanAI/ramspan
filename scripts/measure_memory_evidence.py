@@ -31,7 +31,7 @@ from ramspan_protocol.rules import ProfileVersion
 
 
 def load_profile() -> ProfileVersion:
-    with open("config/profiles/ramspan-p1@1.0.0.json") as f:
+    with open("config/profiles/ramspan-p1@1.1.0.json") as f:
         return ProfileVersion.model_validate(json.load(f))
 
 

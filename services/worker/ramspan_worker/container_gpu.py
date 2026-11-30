@@ -293,7 +293,7 @@ class ContainerGpuProvider:
 
 def from_env() -> ContainerGpuProvider:
     root = Path(__file__).resolve().parents[3]
-    default_args = root / "config/engine_args/ramspan-p1-h100sxm-qwen38-27b-fp8@1.0.0.json"
+    default_args = root / "config/engine_args/ramspan-p1-h100sxm-qwen38-27b-fp8@1.1.0.json"
     return ContainerGpuProvider(
         os.environ.get("RAMSPAN_ENGINE_IMAGE", "vllm/vllm-openai:v0.34.0"),
         os.environ.get("RAMSPAN_MODEL_DIR", "/opt/ramspan/models/Qwen3.8-27B-FP8"),

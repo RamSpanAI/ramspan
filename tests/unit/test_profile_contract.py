@@ -13,8 +13,8 @@ import pytest
 from ramspan_api.config import ROOT
 from ramspan_protocol.rules import ProfileVersion
 
-PROFILE = ROOT / "config/profiles/ramspan-p1@1.0.0.json"
-ENGINE_ARGS = ROOT / "config/engine_args/ramspan-p1-h100sxm-qwen38-27b-fp8@1.0.0.json"
+PROFILE = ROOT / "config/profiles/ramspan-p1@1.1.0.json"
+ENGINE_ARGS = ROOT / "config/engine_args/ramspan-p1-h100sxm-qwen38-27b-fp8@1.1.0.json"
 
 
 @pytest.fixture(scope="module")
