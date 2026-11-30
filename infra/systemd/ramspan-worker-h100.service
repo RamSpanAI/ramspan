@@ -1,0 +1,23 @@
+[Unit]
+Description=RamSpan evaluation worker w-h100-1 (real H100; container isolation, interim)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ramspan/app
+# RAMSPAN_WORKER_KEY_URI (the worker's secret key) lives only in this root-only file on the worker.
+EnvironmentFile=/etc/ramspan/worker.env
+Environment=RAMSPAN_WORKER_ID=w-h100-1
+Environment=RAMSPAN_API_ORIGIN=http://127.0.0.1:8787
+Environment=RAMSPAN_WORKER_NETWORK=ramspan-devchain
+Environment=RAMSPAN_WORKER_PROVIDER=container-gpu
+Environment=RAMSPAN_ENGINE_IMAGE=vllm/vllm-openai:v0.34.0
+Environment=RAMSPAN_ENGINE_ARGS_FILE=/opt/ramspan/app/config/engine_args/ramspan-p1-h100sxm-qwen38-27b-fp8@1.1.0.json
+Environment=RAMSPAN_MODEL_DIR=/opt/ramspan/models/Qwen3.8-27B-FP8
+ExecStart=/opt/ramspan/app/.venv/bin/python -m ramspan_worker.main
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
