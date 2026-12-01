@@ -1,8 +1,8 @@
 {
   "schema": "ramspan.profile/1",
-  "profile_id": "ramspan-p1-h100sxm-qwen38-27b-fp8",
+  "profile_id": "ramspan-p1-h100pcie-qwen38-27b-fp8",
   "version": "1.1.0",
-  "title": "H100 SXM 80 GB · Qwen3.8-27B-FP8 · vLLM v0.34.0",
+  "title": "H100 PCIe 80 GB · Qwen3.8-27B-FP8 · vLLM v0.34.0",
   "model": {
     "repo": "Qwen/Qwen3.8-27B-FP8",
     "revision": "017b9c7af6b5689d5dd426a76e0bc077eb5ca20a",
@@ -32,10 +32,10 @@
     "torch": "2.14.0",
     "cuda": "13.0",
     "python_lock_sha256": null,
-    "args_sha256": "eef8c36ca502b59c8144b4dc03aa7caf6c91efea26a22f8c99e8f606f81e89e0"
+    "args_sha256": "af9184c1ee21da9abcca0279e05593e5b313bc170c26ce83dde8aad58d4eb702"
   },
   "hardware": {
-    "gpu": "NVIDIA H100 SXM 80GB (whole device, no MIG)",
+    "gpu": "NVIDIA H100 PCIe 80GB (whole device, no MIG)",
     "gpu_count": 1,
     "cpu_cores": 16,
     "vm_ram_gib": 64,
@@ -45,7 +45,7 @@
     "isolation": "hardware VM with VFIO whole-GPU passthrough; trusted host-side measurement",
     "driver": null,
     "firmware": null,
-    "power_limit": "SXM default, checked every run",
+    "power_limit": "PCIe default (350 W)",
     "tight_ceiling_share_bp": 2500
   },
   "workloads": [
