@@ -291,7 +291,10 @@ uv run ramspan-miner preflight --artifact artifact.tar.gz --key-uri //Dev
 uv run ramspan-miner submit --artifact artifact.tar.gz --key-uri //Dev
 
 # follow a submission
-uv run ramspan-miner status --submission sub_...`}
+uv run ramspan-miner status --submission sub_...
+
+# withdraw one, free, to send a changed artifact instead
+uv run ramspan-miner withdraw --submission sub_... --key-uri //Dev`}
             </pre>
           </div>
           <p className="mt-4 text-[12.5px] leading-relaxed text-faint">
