@@ -32,7 +32,7 @@
     "torch": "2.14.0",
     "cuda": "13.0",
     "python_lock_sha256": null,
-    "args_sha256": "af9184c1ee21da9abcca0279e05593e5b313bc170c26ce83dde8aad58d4eb702"
+    "args_sha256": "ae95179340c7b0343ee070696c418b8b58b07a5fd83423f185bdaa4b3afc8694"
   },
   "hardware": {
     "gpu": "NVIDIA H100 PCIe 80GB (whole device, no MIG)",
