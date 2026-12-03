@@ -27,7 +27,7 @@ from ramspan_protocol.weight_document import (
 # the server it fetches from. The development chain's key is the published demo service key.
 PINNED_SIGNERS: dict[str, str | None] = {
     "ramspan-devchain": "5GsTMFUwxdwVMz1ZdpS153TTx1WjRHJHVQvK6824rM9ymijh",
-    "test": None,  # pinned in the release for testnet
+    "test": "5Da89oQJWVjmjo9kryjPKPtJssFcKHgXY2NNJtg4LjPDjyik",
     "finney": None,  # pinned in the release for mainnet
 }
 RESUBMIT_BLOCKS = TEMPO_BLOCKS  # resubmit an unchanged result once a tempo, so the validator stays active
