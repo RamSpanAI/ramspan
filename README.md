@@ -69,6 +69,12 @@ uv run ramspan-miner submit --artifact artifact.tar.gz --key-uri //RamSpanDemoMi
 uv run ramspan-validator --key-uri //RamSpanDemoValidatorWeights --once
 ```
 
+On the test network a validator uses its registered Bittensor hotkey (network mode):
+
+```bash
+ramspan-validator --api https://<operator host>:8788 --wallet <wallet> --hotkey <hotkey>
+```
+
 ```bash
 uv run ramspan-ctl scenario --list   # seeded scenarios
 uv run ramspan-ctl scenario busy     # drives the real services; takes a few minutes
