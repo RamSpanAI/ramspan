@@ -50,7 +50,7 @@ If the hosted site has no backend configured it falls back to a labelled, read-o
 (`apps/web/src/preview/snapshot.json`, refreshed with `cd apps/web && npm run snapshot`).
 
 The code lives at https://github.com/RamSpanAI/ramspan, and the whitepaper is served with the site at
-`/whitepaper/RamSpan_Whitepaper_v0.2.pdf`.
+`/whitepaper/RamSpan_Whitepaper_v0.3.pdf`.
 
 ## Run it locally
 
