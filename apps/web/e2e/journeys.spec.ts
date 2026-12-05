@@ -1,7 +1,7 @@
 import { expect, request, test, type Page } from "@playwright/test";
 
 const API = process.env.RAMSPAN_API_ORIGIN ?? "http://127.0.0.1:8787";
-const PDF = "/whitepaper/RamSpan_Whitepaper_v0.2.pdf";
+const PDF = "/whitepaper/RamSpan_Whitepaper_v0.3.pdf";
 
 function consoleErrors(page: Page): string[] {
   const errors: string[] = [];
