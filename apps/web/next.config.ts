@@ -15,9 +15,10 @@ const config: NextConfig = {
       { source: "/validator", destination: "/docs#validators", permanent: false },
       { source: "/review", destination: "/dashboard", permanent: false },
       { source: "/operator", destination: "/status", permanent: false },
-      { source: "/docs/whitepaper", destination: "/whitepaper/RamSpan_Whitepaper_v0.3.pdf", permanent: false },
-      // links to the earlier file name open the current paper
-      { source: "/whitepaper/RamSpan_Whitepaper_v0.2.pdf", destination: "/whitepaper/RamSpan_Whitepaper_v0.3.pdf", permanent: false },
+      { source: "/docs/whitepaper", destination: "/whitepaper/RamSpan_Whitepaper_v0.4.pdf", permanent: false },
+      // links to the earlier file names open the current paper
+      { source: "/whitepaper/RamSpan_Whitepaper_v0.2.pdf", destination: "/whitepaper/RamSpan_Whitepaper_v0.4.pdf", permanent: false },
+      { source: "/whitepaper/RamSpan_Whitepaper_v0.3.pdf", destination: "/whitepaper/RamSpan_Whitepaper_v0.4.pdf", permanent: false },
     ];
   },
   async headers() {
