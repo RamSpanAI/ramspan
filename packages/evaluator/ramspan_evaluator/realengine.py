@@ -154,7 +154,9 @@ class Prompts:
 
 
 RESIDENT_DOC_TOKENS = 4096  # tokens per register in the resident-conversation probe
-RESIDENT_FAST = 0.4  # a revisit this fast, relative to a fresh register, was served from the kept cache
+# A revisit this fast, relative to a fresh register, was served from the kept cache. Measured on the H100 PCIe:
+# revisits from the kept cache start at 0.26-0.30 of a fresh register's time, recomputed ones at 1.02-1.12.
+RESIDENT_FAST = 0.5
 RESIDENT_STOP_AFTER = 3  # revisits that missed in a row end the count
 RESIDENT_COLD = 3  # fresh registers timed to learn what recomputing one costs
 
