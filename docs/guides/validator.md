@@ -87,8 +87,11 @@ uv run ramspan-worker
 
 `RAMSPAN_WORKER_PROVIDER=vfio-vm` selects the real boundary and needs `RAMSPAN_GPU_BDF`,
 `RAMSPAN_VM_IMAGE_SHA256` and `RAMSPAN_MEASUREMENT_AGENT_SOCKET`. It refuses to run until every readiness probe
-passes, and a refusal is recorded as an infrastructure failure, never charged to a miner. The worker signs
-every request with its own key and holds no database credentials, no chain key and no repository token.
+passes, and a refusal is recorded as an infrastructure failure, never charged to a miner. A remote GPU worker
+holds no lasting key: the operator's worker door, reached only through that worker's private tunnel, identifies
+it, and each lease carries a one-job pass that the job's progress and result must show, so what a GPU host
+holds is good for its running job at most. A local worker signs every request with its own key. No worker
+holds database credentials, a chain key or a repository token.
 
 **Online is not ready.** *Online* means a heartbeat arrived. *Safe and ready* means the isolation probes
 passed. Only a safe-and-ready worker is given work, and a worker without untrusted-code isolation can only
