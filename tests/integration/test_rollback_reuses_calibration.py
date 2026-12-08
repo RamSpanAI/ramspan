@@ -128,10 +128,22 @@ def test_a_rollback_of_a_champion_without_baselines_stops_its_running_calibratio
     # v1's calibration is cancelled, and its worker is told to stop at its next report
     assert v1_cal == "cancelled"
     with pytest.raises(ServiceError) as e:
-        queue.progress(ctx, "w-op-2", running["job_id"], {"step": "champion_tight_score", "run": 2})
+        queue.progress(
+            ctx,
+            "w-op-2",
+            running["job_id"],
+            {"step": "champion_tight_score", "run": 2},
+            job_pass=running["job_pass"],
+        )
     assert (e.value.code, e.value.status) == ("job_cancelled", 410)
     # its late result changes nothing
-    queue.complete(ctx, "w-op-2", running["job_id"], {"stage": "calibration", "capacity_milli_rps": 1})
+    queue.complete(
+        ctx,
+        "w-op-2",
+        running["job_id"],
+        {"stage": "calibration", "capacity_milli_rps": 1},
+        job_pass=running["job_pass"],
+    )
     for wid in ("w-op-1", "w-op-2"):
         nxt = queue.lease_next(ctx, wid)
         assert nxt is None or nxt["stage"] != "calibration"

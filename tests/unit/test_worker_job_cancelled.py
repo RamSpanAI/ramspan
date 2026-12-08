@@ -12,7 +12,7 @@ class _Client:
     def __init__(self, status: int | None) -> None:
         self.status = status
 
-    def post(self, path: str, body: dict) -> dict:
+    def post(self, path: str, body: dict, job_pass: str | None = None) -> dict:
         if self.status is None:
             raise httpx.ConnectError("API unreachable")
         req = httpx.Request("POST", "http://api" + path)
