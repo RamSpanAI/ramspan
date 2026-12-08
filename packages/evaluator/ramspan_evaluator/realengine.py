@@ -69,6 +69,13 @@ class EngineControl(Protocol):
     def ceiling_mib(self) -> int:
         """The profile's memory ceiling for this GPU: device memory minus the margin."""
 
+    def allowance_mib(self, kv_share: float) -> int | None:
+        """GPU memory a stack may hold at this share of the cache budget, derived from the stock engine's own
+        numbers; None when the provider has no reference."""
+
+    def reference_kv_tokens(self) -> int:
+        """The stock engine's cache size in tokens, from the provider's reference (0 when it has none)."""
+
 
 # ------------------------------------------------------------------------------------------ prompt text
 @lru_cache(maxsize=2)
@@ -144,6 +151,45 @@ class Prompts:
         )
         sentences.insert(int(round(frac * len(sentences))), planted)
         return head + " ".join(sentences) + tail
+
+
+RESIDENT_DOC_TOKENS = 4096  # tokens per register in the resident-conversation probe
+RESIDENT_FAST = 0.4  # a revisit this fast, relative to a fresh register, was served from the kept cache
+RESIDENT_STOP_AFTER = 3  # revisits that missed in a row end the count
+RESIDENT_COLD = 3  # fresh registers timed to learn what recomputing one costs
+
+
+def probe_register(prompts: Prompts, seed: str, key: str, doc_tokens: int) -> tuple[_Req, _Req]:
+    """One conversation of the resident probe: a register with two planted records. The first turn asks about one;
+    the revisit asks about the other, so a right answer needs the register itself, not the earlier reply."""
+    rng = random.Random(f"{seed}:resident:{key}")
+    a, b = rng.sample(range(100_000, 999_999), 2)
+    code_a, code_b = (f"code-{rng.randrange(10_000, 99_999)}" for _ in range(2))
+    planted = [prompts._record(a, rng, code=code_a), prompts._record(b, rng, code=code_b)]
+    head = "Below is a register of records.\n\n"
+    q1 = f"\n\nQuestion: What is the access code of record R-{a:06d}?\nWrite the answer alone on the first line."
+    q2 = (
+        f"Question: In the same register, what is the access code of record R-{b:06d}?\n"
+        "Write the answer alone on the first line."
+    )
+    used = prompts.ntok(head + " ".join(planted) + q1) + TEMPLATE_OVERHEAD
+    sentences: list[str] = []
+    while used < doc_tokens:
+        rid = rng.randrange(100_000, 999_999)
+        if rid in (a, b):
+            continue
+        s = prompts._record(rid, rng)
+        used += prompts.ntok(s) + 1
+        sentences.append(s)
+    sentences.insert(int(len(sentences) * 0.3), planted[0])
+    sentences.insert(int(len(sentences) * 0.7), planted[1])
+    user1 = head + " ".join(sentences) + q1
+    first_item = Item(f"res:{key}:a", "resident", 0, doc_tokens, 8, "exact", code_a)
+    follow_item = Item(f"res:{key}:b", "resident", 0, doc_tokens, 8, "exact", code_b)
+    first = _Req(0.0, first_item, f"res:{key}", [{"role": "user", "content": user1}], used)
+    history = [*first.messages, {"role": "assistant", "content": code_a}]
+    follow = _Req(0.0, follow_item, f"res:{key}", [*history, {"role": "user", "content": q2}], used + 64)
+    return first, follow
 
 
 def answer_line(text: str) -> str:
@@ -324,7 +370,9 @@ class RealStack:
     peak_seen_mib: int = 0  # serving peak, judged against the ceiling
     start_peak_mib: int = 0  # engine start-up peak, reported only
     ceiling_breaches: int = 0
+    budget_breaches: int = 0  # readings that held more GPU memory than the stock engine at that budget allows
     concurrency: int = 64
+    _kv_share: float = field(default=1.0, repr=False)
     _prompts: Prompts | None = field(default=None, repr=False)
 
     @property
@@ -335,21 +383,28 @@ class RealStack:
 
     @property
     def exceeds_memory_ceiling(self) -> bool:
-        return self.ceiling_breaches > 0
+        return self.ceiling_breaches > 0 or self.budget_breaches > 0
 
     def _ready(self, kv_share: float) -> str:
         """The engine at this budget, with the memory peak reset once it is serving: the profile's ceiling applies
         to serving, and an engine's start (sizing its cache) briefly fills the GPU. The start peak is kept apart."""
         base = self.engine.ensure(self, kv_share)
         self.start_peak_mib = max(self.start_peak_mib, self.engine.peak_mib())
+        self._kv_share = kv_share
         return base
 
     def _note_memory(self) -> bool:
+        """The serving peak, read on the host, against the GPU's ceiling and against what the stock engine holds at
+        this budget: a reading counts only while the engine stays within that allowance."""
         peak = self.engine.peak_mib()
         self.peak_seen_mib = max(self.peak_seen_mib, peak)
         ok = peak <= self.engine.ceiling_mib()
         if not ok:
             self.ceiling_breaches += 1
+        allowance = getattr(self.engine, "allowance_mib", lambda _share: None)(self._kv_share)
+        if allowance is not None and peak > allowance:
+            self.budget_breaches += 1
+            ok = False
         return ok
 
     # -- capacity readings ------------------------------------------------------------------------
@@ -514,3 +569,63 @@ class RealStack:
         asyncio.run(go())
         self._note_memory()
         return tuple(results)
+
+    def resident_conversations(
+        self, seed: str, conversations: int, doc_tokens: int = RESIDENT_DOC_TOKENS
+    ) -> dict:
+        """External accounting of resumable idle conversations at the full budget, measured from outside the
+        engine. A few fresh registers are timed first (what recomputing one costs). Then ``conversations``
+        registers are opened in order, more than the stock engine's cache holds, and revisited newest first with a
+        question about a record the engine was not asked about. A revisit that is right and starts within a
+        fraction of a fresh register's time came from the kept cache; their count is the resident capacity.
+        Every number comes from the harness's own requests."""
+        base = self._ready(1.0)
+        cold = [probe_register(self.prompts, seed, f"cold{i}", doc_tokens)[0] for i in range(RESIDENT_COLD)]
+        convs = [probe_register(self.prompts, seed, str(i), doc_tokens) for i in range(conversations)]
+
+        async def go() -> tuple[int, int, int]:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(None), limits=_limits()) as client:
+                loop = asyncio.get_running_loop()
+                t0 = loop.time()
+
+                async def send(req: _Req) -> RequestLog:
+                    log, _ = await _send(
+                        client,
+                        base,
+                        self.served_model,
+                        req,
+                        _Loose,
+                        t0,
+                        t0 + 10**6,
+                        sched_offset=loop.time() - t0,
+                    )
+                    return log
+
+                cold_ms = sorted(lg.ttft_ms for lg in [await send(r) for r in cold] if lg.ttft_ms)
+                fresh_ms = cold_ms[len(cold_ms) // 2] if cold_ms else 0
+                opened = [
+                    await send(first) for first, _ in convs
+                ]  # one at a time: the cache keeps the newest
+                resident = misses = 0
+                for (_, follow), first_log in zip(reversed(convs), reversed(opened), strict=True):
+                    log = await send(follow)
+                    fast = (
+                        log.ttft_ms is not None and fresh_ms > 0 and log.ttft_ms <= RESIDENT_FAST * fresh_ms
+                    )
+                    if fast and log.correct and first_log.correct:
+                        resident, misses = resident + 1, 0
+                    else:
+                        misses += 1
+                        if misses >= RESIDENT_STOP_AFTER:
+                            break
+                return resident, fresh_ms, sum(1 for lg in opened if lg.correct)
+
+        resident, fresh_ms, opened_right = asyncio.run(go())
+        self._note_memory()
+        return {
+            "conversations": conversations,
+            "resident": resident,
+            "doc_tokens": doc_tokens,
+            "fresh_ttft_ms": fresh_ms,
+            "opened_right": opened_right,
+        }

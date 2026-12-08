@@ -46,7 +46,7 @@ from .loadgen import (
     run_once,
 )
 from .progress import Reporter, send
-from .realengine import EngineStartFailed
+from .realengine import RESIDENT_DOC_TOKENS, EngineStartFailed
 from .target import StackParams
 from .taskgen import POSITIONS, grade, seed_manifest
 
@@ -82,13 +82,26 @@ def _run(
     return stack.run(seed, rps, gates, budget_gib=budget_gib, live=live, ctl=ctl, **kw)
 
 
-def _resident_gain(params, champion_calibration: dict) -> float:
-    """External accounting of resumable idle conversations. Simulated: the stack's model. Real: the cache size
-    (tokens) the candidate's engine reports at the full budget over the champion's, minus one."""
+RESIDENT_FILL = 1.6  # the resident probe opens this many times the stock engine's cache in registers
+
+
+def _resident_gain(params, champion, seed: str) -> tuple[float, dict]:
+    """External accounting of resumable idle conversations. Simulated: the stack's model. Real: measured from
+    outside both engines with the same registers (``RealStack.resident_conversations``): the challenger's resident
+    conversations over the champion's, minus one, from the harness's own requests. With no champion stack or
+    stock-engine reference the gain is 0, so the check fails closed."""
     if _sim(params):
-        return (params.usable_factor / params.kv_factor) * (1 + params.retention_bonus) - 1
-    champ = champion_calibration.get("kv_tokens") or 0
-    return (params.kv_tokens / champ - 1) if (champ and params.kv_tokens) else 0.0
+        return (params.usable_factor / params.kv_factor) * (1 + params.retention_bonus) - 1, {}
+    if champion is None:
+        return 0.0, {"resident_probe": "no champion stack to compare with"}
+    reference = getattr(params.engine, "reference_kv_tokens", lambda: 0)()
+    if not reference:
+        return 0.0, {"resident_probe": "no stock-engine reference"}
+    n = max(16, int(reference * RESIDENT_FILL / RESIDENT_DOC_TOKENS))
+    challenger = params.resident_conversations(f"{seed}:resident", n)
+    champ = champion.resident_conversations(f"{seed}:resident", n)
+    gain = challenger["resident"] / champ["resident"] - 1 if champ["resident"] else 0.0
+    return gain, {"resident_probe": {"challenger": challenger, "champion": champ}}
 
 
 FULL_BUDGET_GIB, TIGHT_BUDGET_GIB = 32.0, 24.0
@@ -740,7 +753,7 @@ def _memory_evidence(
         if readings[-1] > delta_ppm:
             break
     tight_gain_ppm = max(readings)
-    resident_gain = _resident_gain(params, champion_calibration)
+    resident_gain, resident_probe = _resident_gain(params, champion, seed)
     accounting_ok = resident_gain * 1e6 >= delta_ppm
     tight_ok = tight_gain_ppm > delta_ppm
     rate = max(cap_rps * 0.8, 0.1)
@@ -762,6 +775,7 @@ def _memory_evidence(
         "accounting_ok": accounting_ok,
         "passed": tight_ok and accounting_ok,
         **paired_extra,
+        **resident_probe,
         "limits": "Diagnostic evidence only; it does not prove that the gain was caused by memory. "
         "Validate the diagnostics against known memory and compute-only methods before trusting them.",
     }, RUN_CENTI * (runs + 1)
