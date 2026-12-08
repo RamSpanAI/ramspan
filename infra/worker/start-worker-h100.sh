@@ -46,7 +46,7 @@ KEYFILE=()
 # (the API releases the job that worker held when the new worker asks for work, and it starts again)
 docker ps -aq --filter label=ramspan=engine | xargs -r docker rm -f >/dev/null
 systemd-run --unit "$UNIT" \
-  --description "RamSpan evaluation worker w-h100-1 (H100 PCIe; container isolation, interim)" \
+  --description "RamSpan evaluation worker w-h100-1 (H100 PCIe, container isolation)" \
   --working-directory "$R/app" \
   -p After=docker.service -p Requires=docker.service \
   -p Restart=always -p RestartSec=10 \

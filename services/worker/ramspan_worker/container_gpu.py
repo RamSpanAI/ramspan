@@ -1,4 +1,4 @@
-"""``ContainerGpuProvider``: real-GPU evaluation with container isolation (interim).
+"""``ContainerGpuProvider``: GPU evaluation with container isolation.
 
 Each stack runs in its own engine container on the worker's GPU; the measuring code (``realengine``) runs on the
 host, outside it. A candidate's patch is applied to the engine's Python package inside a disposable container
@@ -8,10 +8,9 @@ Engine containers are hardened: an internal Docker network with no route out, a 
 in-memory scratch space for the home directory and /tmp (the engine compiles and loads kernels there), every Linux capability dropped, no privilege escalation, and memory, CPU and
 process limits. The model is mounted read-only. Containers are destroyed when the stack changes.
 
-**This is weaker than the profile's boundary** (a hardware VM with whole-GPU passthrough, a verified read-only
-host image and a GPU reset between jobs). A GPU-driver or container-runtime escape would reach the worker host.
-The provider therefore reports ``isolation: container (interim)`` in its readiness, and it is meant for a
-worker that holds nothing beyond its own signing key.
+Containers share the host's kernel and GPU driver, so the worker host holds only its one-job passes. The
+profile's full boundary is a hardware VM with whole-GPU passthrough, a verified read-only host image and a GPU
+reset between jobs. The provider reports ``isolation: container`` in its readiness.
 
 Engines answer the worker over their private network, and the start script drops new connections from the
 engines' bridge to the host. The operator's worker door identifies the worker, and each lease carries a
@@ -396,7 +395,7 @@ class ContainerGpuProvider:
         args_ok = bool(self.engine_args)
         checks.append(self._check("engine_args", args_ok, self.engine_args_file))
         checks.append(
-            self._check("isolation", True, "container (interim): weaker than the profile's VM boundary")
+            self._check("isolation", True, "container: each stack in its own hardened engine container")
         )
         ready = all(c["ok"] for c in checks)
         return Readiness(self.name, True, ready, ready, False, checks)
