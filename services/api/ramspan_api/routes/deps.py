@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 from typing import Any
 
 from fastapi import Depends, Header, Request
@@ -86,7 +87,20 @@ async def worker_identity(
     x_ramspan_timestamp: str | None = Header(None),
     x_ramspan_signature: str | None = Header(None),
 ) -> str:
-    """Workers sign every request with their registered key; the controller database is never exposed to them."""
+    """A remote GPU worker is identified by the operator's worker door: the door forwards only what arrives through
+    that worker's private tunnel and adds the worker's name and a secret only the operator holds, so the GPU host keeps
+    no lasting key. Any other worker signs every request with its registered key. The controller database is never
+    exposed to workers."""
+    door = request.headers.get("x-ramspan-door")
+    if door is not None:
+        key = ctx.settings.worker_door_key()
+        if not key or not x_ramspan_worker or not hmac.compare_digest(door.encode(), key.encode()):
+            raise ServiceError("bad_door", "this request did not come through a worker door", 401)
+        with tx(ctx.engine) as conn:
+            w = conn.execute(select(workers).where(workers.c.id == x_ramspan_worker)).first()
+        if w is None or not w.enabled:
+            raise ServiceError("unknown_worker", "worker is not registered or is disabled", 403)
+        return x_ramspan_worker
     if not (x_ramspan_worker and x_ramspan_timestamp and x_ramspan_signature):
         raise ServiceError("unauthenticated", "worker signature headers are required", 401)
     try:

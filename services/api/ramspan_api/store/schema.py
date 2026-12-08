@@ -197,6 +197,7 @@ jobs = Table(
     Column("rule_hash", String(64)),
     Column("lease_worker", String(80)),
     Column("lease_expires_at", DateTime(timezone=True)),
+    Column("lease_pass_hash", Text),  # sha256 of the one-job pass handed out with the current lease
     Column("attempts", Integer, nullable=False, server_default=text("0")),
     Column("result", JSONB),
     # where the stage is right now, as the worker last reported it: display only, never a decision input

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -47,10 +48,18 @@ class Settings:
     # the operator's signing key for admissions, reports and weight results.
     chain_endpoint: str = ""
     signer_key_file: Path | None = None
+    # The secret the operator's worker door adds to every request it forwards from a remote GPU worker's private
+    # tunnel. A request that carries it is identified by the worker name the door adds; the worker itself holds
+    # no lasting key. None: every worker signs its requests with its registered key.
+    worker_door_key_file: Path | None = None
     # Each hotkey submits once: after one of its submissions joins the queue (or the waiting list), that hotkey
     # cannot submit again, so every submission costs a registration. None: on for the Bittensor networks, off on
     # the development chain, whose published demo keys resubmit.
     single_use_hotkeys: bool | None = None
+
+    def worker_door_key(self) -> str | None:
+        """The worker door's secret, read from its file; None when no door is configured or the file is empty."""
+        return _read_secret(self.worker_door_key_file) if self.worker_door_key_file else None
 
     @property
     def simulated_chain(self) -> bool:
@@ -98,8 +107,19 @@ def load_settings() -> Settings:
         chain_endpoint=os.environ.get("RAMSPAN_CHAIN_ENDPOINT", "").strip()
         or DEFAULT_ENDPOINTS.get(network, ""),
         signer_key_file=Path(key_file) if key_file else None,
+        worker_door_key_file=Path(door)
+        if (door := os.environ.get("RAMSPAN_WORKER_DOOR_KEY_FILE", "").strip())
+        else None,
         single_use_hotkeys=_optional_flag("RAMSPAN_SINGLE_USE_HOTKEYS"),
     )
+
+
+@lru_cache(maxsize=4)
+def _read_secret(path: Path) -> str | None:
+    try:
+        return path.read_text().strip() or None
+    except OSError:
+        return None
 
 
 def _optional_flag(name: str) -> bool | None:
