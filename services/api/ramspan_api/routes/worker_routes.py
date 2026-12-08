@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Header, Response
 from pydantic import BaseModel
 
 from ..services import queue
@@ -55,13 +55,21 @@ def artifact(
 
 @router.post("/jobs/{job_id}/progress")
 def progress(
-    job_id: str, body: ProgressIn, ctx: AppContext = Depends(get_ctx), worker: str = Depends(worker_identity)
+    job_id: str,
+    body: ProgressIn,
+    ctx: AppContext = Depends(get_ctx),
+    worker: str = Depends(worker_identity),
+    x_ramspan_job_pass: str | None = Header(None),
 ) -> dict:
-    return queue.progress(ctx, worker, job_id, body.event)
+    return queue.progress(ctx, worker, job_id, body.event, job_pass=x_ramspan_job_pass)
 
 
 @router.post("/jobs/{job_id}/complete")
 def complete(
-    job_id: str, body: CompleteIn, ctx: AppContext = Depends(get_ctx), worker: str = Depends(worker_identity)
+    job_id: str,
+    body: CompleteIn,
+    ctx: AppContext = Depends(get_ctx),
+    worker: str = Depends(worker_identity),
+    x_ramspan_job_pass: str | None = Header(None),
 ) -> dict:
-    return queue.complete(ctx, worker, job_id, body.result)
+    return queue.complete(ctx, worker, job_id, body.result, job_pass=x_ramspan_job_pass)

@@ -11,6 +11,9 @@ one reading, a second only when the first is close.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import secrets
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -282,15 +285,30 @@ def champion_own_answers(conn: Connection, champ, profile, bank: dict | None) ->
     return {"bank_id": own["bank_id"], "offline": own["offline"]}
 
 
+def _pass_hash(job_pass: str) -> str:
+    return hashlib.sha256(job_pass.encode()).hexdigest()
+
+
+def _check_pass(job, job_pass: str | None) -> None:
+    """A lease handed out with a one-job pass accepts progress and a result only with that pass. A lease from
+    before passes existed carries none and is checked by its holder alone."""
+    if job.lease_pass_hash is None:
+        return
+    if not job_pass or not hmac.compare_digest(_pass_hash(job_pass), job.lease_pass_hash):
+        raise ServiceError("bad_job_pass", "this request does not carry the pass for this lease", 403)
+
+
 def _lease(conn: Connection, ctx: AppContext, job, worker_id: str, profile, champ) -> dict:
     lease_s = getattr(profile.deadlines, STAGE_LEASE[job.stage])
     champion_version = champ.version
+    job_pass = secrets.token_urlsafe(32)  # handed to this lease holder only; its progress and result carry it
     conn.execute(
         update(jobs)
         .where(jobs.c.id == job.id)
         .values(
             status="leased",
             lease_worker=worker_id,
+            lease_pass_hash=_pass_hash(job_pass),
             # never extended: lease_started_at recovers the lease time from it
             lease_expires_at=now() + timedelta(seconds=lease_s),
             attempts=jobs.c.attempts + 1,
@@ -300,6 +318,7 @@ def _lease(conn: Connection, ctx: AppContext, job, worker_id: str, profile, cham
     )
     payload: dict[str, Any] = {
         "job_id": job.id,
+        "job_pass": job_pass,
         "stage": job.stage,
         "rule_hash": profile.rule_hash(),
         "lease_seconds": lease_s,
@@ -456,7 +475,7 @@ PROGRESS_FIELDS = {
 }
 
 
-def progress(ctx: AppContext, worker_id: str, job_id: str, event: dict) -> dict:
+def progress(ctx: AppContext, worker_id: str, job_id: str, event: dict, job_pass: str | None = None) -> dict:
     """Record where a leased stage is. Display only: no outcome or weight depends on it, so a lost or
     late event costs nothing and a stale one is simply overwritten by the next."""
     step = str(event.get("step", ""))
@@ -476,6 +495,7 @@ def progress(ctx: AppContext, worker_id: str, job_id: str, event: dict) -> dict:
             raise ServiceError("job_cancelled", "this job was cancelled; stop it", 410)
         if job.status != "leased" or job.lease_worker != worker_id:
             raise ServiceError("not_lease_holder", "this worker does not hold the lease", 409)
+        _check_pass(job, job_pass)
         # when the current step began, kept here rather than trusted from the worker; unknown (absent) for a
         # step that was already running before this was recorded
         prev = job.progress or {}
@@ -494,7 +514,7 @@ def progress(ctx: AppContext, worker_id: str, job_id: str, event: dict) -> dict:
     return {"job_id": job_id, "progress": clean}
 
 
-def complete(ctx: AppContext, worker_id: str, job_id: str, result: dict) -> dict:
+def complete(ctx: AppContext, worker_id: str, job_id: str, result: dict, job_pass: str | None = None) -> dict:
     with tx(ctx.engine) as conn:
         job = conn.execute(select(jobs).where(jobs.c.id == job_id).with_for_update()).first()
         if job is None:
@@ -503,6 +523,7 @@ def complete(ctx: AppContext, worker_id: str, job_id: str, result: dict) -> dict
             return {"job_id": job_id, "status": job.status, "idempotent": True}
         if job.status != "leased" or job.lease_worker != worker_id:
             raise ServiceError("not_lease_holder", "this worker does not hold the lease", 409)
+        _check_pass(job, job_pass)
         if job.lease_expires_at and job.lease_expires_at < now():
             raise ServiceError("lease_expired", "lease expired; result discarded", 409)
         profile = ctx.profile_by_hash(conn, job.rule_hash)

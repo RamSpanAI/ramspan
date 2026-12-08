@@ -87,7 +87,13 @@ class Harness:
                 if payload is None:
                     continue
                 result = execute(payload, self.provider(), self.profile(), self._artifact)
-                queue.complete(self.ctx, wid, payload["job_id"], json.loads(json.dumps(result, default=list)))
+                queue.complete(
+                    self.ctx,
+                    wid,
+                    payload["job_id"],
+                    json.loads(json.dumps(result, default=list)),
+                    job_pass=payload["job_pass"],
+                )
                 progressed = True
                 done += 1
             control.tick(self.ctx)
