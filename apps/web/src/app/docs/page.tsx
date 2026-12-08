@@ -363,17 +363,16 @@ curl https://<operator host>:8788/v1/weights/signer`}
             The operator&apos;s evaluation workers run <Mono>ramspan-worker</Mono>{" "}
             on whole H100 GPUs (Profile 1: H100 PCIe).{" "}
             {h100
-              ? "Each candidate runs isolated on the H100: no network route out, a read-only file system and no added privileges."
-              : "Each candidate runs isolated, with no network."}{" "}
-            A worker that cannot prove its isolation is never given untrusted
-            code (see the{" "}
+              ? "Each candidate runs isolated on the H100: an internal network, a read-only file system and dropped privileges."
+              : "Each candidate runs isolated, offline."}{" "}
+            Candidate code goes only to a worker that proves its isolation (see
+            the{" "}
             <Link href="/status" className="text-accent hover:underline">
               status page
             </Link>
             ).{" "}
             Validators set the weights on chain from the operator&apos;s signed
-            weight result, with commit-reveal; the operator&apos;s server itself
-            never writes to the chain.
+            weight result, with commit-reveal.
           </p>
         </Card>
 

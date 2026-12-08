@@ -113,7 +113,7 @@ export default async function StatusPage() {
             hint={
               s.meta.chain_writes_enabled
                 ? "this server also writes to the chain"
-                : "this server signs the weight result and never writes to the chain; validators set the weights from it"
+                : "this server signs the weight result; validators set the weights on chain from it"
             }
           />
         </Card>
