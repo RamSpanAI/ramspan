@@ -112,7 +112,13 @@ def run_worker_once(ctx, worker_id: str) -> dict | None:
         return None
     p = profile(ctx)
     result = execute(payload, provider(), p, lambda sha: artifact_bytes(ctx, sha))
-    queue.complete(ctx, worker_id, payload["job_id"], json.loads(json.dumps(result, default=list)))
+    queue.complete(
+        ctx,
+        worker_id,
+        payload["job_id"],
+        json.loads(json.dumps(result, default=list)),
+        job_pass=payload["job_pass"],
+    )
     return {"stage": payload["stage"], "job": payload["job_id"], "result": result}
 
 

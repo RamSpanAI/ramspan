@@ -43,7 +43,13 @@ def _lease_until(ctx, stage: str) -> dict:
         if payload["stage"] == stage:
             return payload
         result = execute(payload, provider(), profile(ctx), lambda sha: artifact_bytes(ctx, sha))
-        queue.complete(ctx, "w-op-1", payload["job_id"], json.loads(json.dumps(result, default=list)))
+        queue.complete(
+            ctx,
+            "w-op-1",
+            payload["job_id"],
+            json.loads(json.dumps(result, default=list)),
+            job_pass=payload["job_pass"],
+        )
     raise AssertionError(f"no {stage} job appeared")
 
 
@@ -57,7 +63,7 @@ def test_a_running_stage_says_where_it_is(ctx):
 
     def report(event: dict) -> None:
         seen.append(event)
-        queue.progress(ctx, "w-op-1", payload["job_id"], event)
+        queue.progress(ctx, "w-op-1", payload["job_id"], event, job_pass=payload["job_pass"])
 
     result = execute(payload, provider(), profile(ctx), lambda sha: artifact_bytes(ctx, sha), report)
     assert [e["step"] for e in seen] == ["screen_questions"] * len(seen) and seen
@@ -74,7 +80,13 @@ def test_a_running_stage_says_where_it_is(ctx):
         if i["submission_id"] == sub["submission_id"]
     )
     assert q["current_stage"]["progress_label"] == row["current_stage"]["progress_label"]
-    queue.complete(ctx, "w-op-1", payload["job_id"], json.loads(json.dumps(result, default=list)))
+    queue.complete(
+        ctx,
+        "w-op-1",
+        payload["job_id"],
+        json.loads(json.dumps(result, default=list)),
+        job_pass=payload["job_pass"],
+    )
 
 
 def test_only_the_lease_holder_may_report_and_only_known_steps(ctx):
@@ -83,22 +95,44 @@ def test_only_the_lease_holder_may_report_and_only_known_steps(ctx):
     admit_submission(ctx, sub["submission_id"], "miner-ada")
     payload = _lease_until(ctx, "screen")
     with pytest.raises(ServiceError) as other:
-        queue.progress(ctx, "w-op-2", payload["job_id"], {"step": "quality", "done": 1, "total": 4000})
+        queue.progress(
+            ctx,
+            "w-op-2",
+            payload["job_id"],
+            {"step": "quality", "done": 1, "total": 4000},
+            job_pass=payload["job_pass"],
+        )
     assert other.value.code == "not_lease_holder"
     with pytest.raises(ServiceError) as bad:
-        queue.progress(ctx, "w-op-1", payload["job_id"], {"step": "whatever it likes"})
+        queue.progress(
+            ctx, "w-op-1", payload["job_id"], {"step": "whatever it likes"}, job_pass=payload["job_pass"]
+        )
     assert bad.value.code == "bad_progress"
     # fields that are not part of the vocabulary are dropped rather than stored
     stored = queue.progress(
-        ctx, "w-op-1", payload["job_id"], {"step": "quality", "done": 300, "total": 4000, "note": "<b>"}
+        ctx,
+        "w-op-1",
+        payload["job_id"],
+        {"step": "quality", "done": 300, "total": 4000, "note": "<b>"},
+        job_pass=payload["job_pass"],
     )
     started = stored["progress"].pop("step_started_at")  # stamped by the API, not taken from the worker
     assert stored["progress"] == {"step": "quality", "done": 300, "total": 4000}
     # the same step again keeps its start; a new step starts its own clock
-    same = queue.progress(ctx, "w-op-1", payload["job_id"], {"step": "quality", "done": 400, "total": 4000})
+    same = queue.progress(
+        ctx,
+        "w-op-1",
+        payload["job_id"],
+        {"step": "quality", "done": 400, "total": 4000},
+        job_pass=payload["job_pass"],
+    )
     assert same["progress"]["step_started_at"] == started
     nxt = queue.progress(
-        ctx, "w-op-1", payload["job_id"], {"step": "reading", "run": 1, "step_started_at": "x"}
+        ctx,
+        "w-op-1",
+        payload["job_id"],
+        {"step": "reading", "run": 1, "step_started_at": "x"},
+        job_pass=payload["job_pass"],
     )
     assert nxt["progress"]["step_started_at"] not in (started, "x")
 
@@ -165,7 +199,7 @@ def test_a_calibration_reports_every_run_and_shows_as_running(ctx):
 
     def report(event: dict) -> None:
         seen.append(event)
-        queue.progress(ctx, "w-op-1", payload["job_id"], event)
+        queue.progress(ctx, "w-op-1", payload["job_id"], event, job_pass=payload["job_pass"])
         first_run = event["step"] == "champion_score" and event.get("run") == 1
         # the first attempt's run 1 only: a calibration that confirms nothing searches again from a quarter
         # lower, and that retry's run 1 is at 0.375 req/s (the dev beacon's seed follows the clock)
@@ -194,7 +228,13 @@ def test_a_calibration_reports_every_run_and_shows_as_running(ctx):
     assert confirms and all(e["confirm_of"] == 3 and 1 <= e["confirm_index"] <= 3 for e in confirms)
     assert confirms[0]["confirm_index"] == 1
     assert any(e["step"] == "champion_tight_score" and "run" in e for e in seen)
-    queue.complete(ctx, "w-op-1", payload["job_id"], json.loads(json.dumps(result, default=list)))
+    queue.complete(
+        ctx,
+        "w-op-1",
+        payload["job_id"],
+        json.loads(json.dumps(result, default=list)),
+        job_pass=payload["job_pass"],
+    )
     assert not [r for r in public.dashboard(ctx)["running"] if r.get("kind") == "calibration"]
 
 
@@ -232,7 +272,13 @@ def test_a_submission_shows_how_long_each_stage_ran(ctx):
     assert running["running"] and [s["stage"] for s in running["stages"]] == ["screen"]
 
     result = execute(payload, provider(), profile(ctx), lambda sha: artifact_bytes(ctx, sha))
-    queue.complete(ctx, "w-op-1", payload["job_id"], json.loads(json.dumps(result, default=list)))
+    queue.complete(
+        ctx,
+        "w-op-1",
+        payload["job_id"],
+        json.loads(json.dumps(result, default=list)),
+        job_pass=payload["job_pass"],
+    )
     done = row()["run_time"]["stages"][0]
     assert done["stage"] == "screen" and not done["running"] and done["seconds"] >= 0
     view = public.submission_view(ctx, sub["submission_id"], None, set())
