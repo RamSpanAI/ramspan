@@ -27,8 +27,10 @@ what follows is the procedure to review before asking for it.
 - `RAMSPAN_ENV`: `demo`, `local` or `testnet`. `mainnet` is refused by this build.
 - `RAMSPAN_DATABASE_URL`, `RAMSPAN_ARTIFACT_DIR` (or the S3-compatible equivalent when implemented).
 - `RAMSPAN_PUBLIC_ORIGIN` — the origin check and the sign-in challenge both use it.
-- Worker: `RAMSPAN_WORKER_ID`, `RAMSPAN_WORKER_KEY_URI` (development) or an external signer, and the provider
-  variables.
+- Worker: `RAMSPAN_WORKER_ID` and the provider variables. A local worker also signs with
+  `RAMSPAN_WORKER_KEY_URI` (a development key). A remote GPU worker uses its door: the API reads
+  `RAMSPAN_WORKER_DOOR_KEY_FILE`, and the worker door (`infra/nginx/ramspan-worker-door.conf`) adds the same
+  secret and the worker's name to everything it forwards from that worker's tunnel.
 
 ## Before switching intake on
 
