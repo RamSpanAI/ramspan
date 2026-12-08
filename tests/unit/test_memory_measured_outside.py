@@ -28,7 +28,7 @@ class _Sampler:
         return 0
 
 
-def _engine(monkeypatch, used_mib: int = 70_000):
+def _engine(monkeypatch, used_mib: int = 70_000, used_tight_mib: int = 66_500, candidate_extra_mib: int = 0):
     eng = cg.ContainerEngine("stock", "/models/m", "served", {"gpu-memory-utilization": 0.94})
     eng.sampler = _Sampler()
     starts: list[tuple[str, dict]] = []
@@ -40,7 +40,15 @@ def _engine(monkeypatch, used_mib: int = 70_000):
     monkeypatch.setattr(eng, "_start_with_retry", start)
     monkeypatch.setattr(eng, "stop", lambda: None)
     monkeypatch.setattr(eng, "_healthy", lambda url: False)
-    monkeypatch.setattr(eng, "_gpu_used_mib", lambda: used_mib)
+    # what the GPU shows depends on the budget the engine was started with
+    monkeypatch.setattr(
+        eng,
+        "_gpu_used_mib",
+        lambda: (
+            (used_tight_mib if starts and "kv-cache-memory-bytes" in starts[-1][1] else used_mib)
+            + (candidate_extra_mib if starts and starts[-1][0] != "stock" else 0)
+        ),
+    )
     monkeypatch.setattr(cg.time, "sleep", lambda _s: None)
     return eng, starts
 
@@ -52,11 +60,13 @@ def _stack(engine, image: str | None = "candidate") -> RealStack:
 # -- the budget comes from the stock engine --
 
 
-def test_the_stock_engine_is_measured_once_before_any_candidate_starts(monkeypatch):
+def test_the_stock_engine_is_measured_at_each_budget_before_any_candidate(monkeypatch):
     eng, starts = _engine(monkeypatch)
     eng.ensure(_stack(eng), 1.0)
     eng.ensure(_stack(eng), 0.75)
-    assert [image for image, _ in starts] == ["stock", "candidate", "candidate"]
+    eng.ensure(_stack(eng, "other"), 0.75)  # measured once per budget
+    assert [image for image, _ in starts] == ["stock", "candidate", "stock", "candidate", "other"]
+    assert starts[2][1]["kv-cache-memory-bytes"] == starts[3][1]["kv-cache-memory-bytes"]
     assert eng.reference() == {"full_kv_bytes": 40 * GIB, "kv_tokens": 500_000, "used_mib": 70_000}
 
 
@@ -75,18 +85,36 @@ def test_the_tighter_budget_stays_with_the_stock_engine(monkeypatch):
 
 def test_the_allowance_is_the_stock_engines_memory_at_that_budget_plus_headroom(monkeypatch):
     eng, _ = _engine(monkeypatch)
-    assert (
-        eng.allowance_mib(1.0) is None
-    )  # the allowance starts once the reference is measured, before any candidate
-    eng.reference()
+    assert eng.allowance_mib(1.0) is None  # measured before any candidate runs
+    eng.ensure(_stack(eng), 1.0)
     assert eng.allowance_mib(1.0) == 70_000 + cg.SERVING_HEADROOM_MIB
-    assert eng.allowance_mib(0.75) == 70_000 - 10_240 + cg.SERVING_HEADROOM_MIB
+    assert eng.allowance_mib(0.75) is None
+    eng.ensure(_stack(eng), 0.75)
+    # read on the host at that budget, as the stock engine actually holds it
+    assert eng.allowance_mib(0.75) == 66_500 + cg.SERVING_HEADROOM_MIB
+
+
+def test_a_ready_engine_holds_what_the_stock_engine_holds_at_that_budget(monkeypatch):
+    eng, _ = _engine(monkeypatch, candidate_extra_mib=cg.READY_MARGIN_MIB)
+    honest = _stack(eng)
+    eng.ensure(honest, 1.0)
+    eng.ensure(honest, 0.75)
+    assert honest.budget_breaches == 0 and not honest.exceeds_memory_ceiling
+    # a stack that sizes its own cache past the budget holds more than the stock engine once ready
+    eng, _ = _engine(monkeypatch, candidate_extra_mib=cg.READY_MARGIN_MIB + 1)
+    larger = _stack(eng)
+    eng.ensure(larger, 0.75)
+    assert larger.budget_breaches == 1 and larger.exceeds_memory_ceiling
 
 
 def test_an_unreadable_stock_engine_is_an_infrastructure_fault(monkeypatch):
     eng, _ = _engine(monkeypatch, used_mib=0)
     with pytest.raises(cg.IsolationUnavailable):
         eng.reference()
+    eng, _ = _engine(monkeypatch, used_tight_mib=0)
+    eng.ensure(_stack(eng), 1.0)
+    with pytest.raises(cg.IsolationUnavailable):
+        eng.ensure(_stack(eng), 0.75)
 
 
 # -- the memory an engine holds is read on the host, against that allowance -----------------------------------------
