@@ -12,7 +12,7 @@ from ramspan_evaluator.realengine import EngineStartFailed
 from ramspan_evaluator.target import StackParams
 from ramspan_protocol.rules import ProfileVersion
 
-from .isolation import IsolationProvider, IsolationUnavailable
+from .isolation import GpuNotFree, IsolationProvider, IsolationUnavailable
 
 
 def _params(d: Any) -> Any:
@@ -64,6 +64,9 @@ def execute(
             out["comparison_id"] = payload["comparison_id"]
             return out
         return {"infra_failure": f"unknown stage {stage}"}
+    # in every stage, screening included: a busy GPU is an infrastructure fault and the job is queued again
+    except GpuNotFree as e:
+        return {"infra_failure": f"GPU not free: {e}"}
     except IsolationUnavailable as e:
         return {"infra_failure": f"isolation unavailable: {e}"}
     except (
