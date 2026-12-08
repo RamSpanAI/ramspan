@@ -32,6 +32,11 @@ class IsolationUnavailable(RuntimeError):
     """Required isolation or trusted measurement is unavailable. Never charged to the miner."""
 
 
+class GpuNotFree(IsolationUnavailable):
+    """The GPU still holds memory from an earlier engine. An engine started now would measure a smaller GPU, so
+    the job stops as an infrastructure fault and is queued again. Never charged to the miner."""
+
+
 @dataclass
 class Readiness:
     provider: str

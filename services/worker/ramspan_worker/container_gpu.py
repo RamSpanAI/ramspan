@@ -17,6 +17,7 @@ worker that holds nothing beyond its own signing key.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
@@ -31,12 +32,17 @@ from ramspan_evaluator.realengine import EngineStartFailed, RealStack
 from ramspan_protocol.canonical import sha256_hex
 from ramspan_protocol.preflight import normalize_patch
 
-from .isolation import IsolationUnavailable, Readiness, read_patch_from_artifact
+from .isolation import GpuNotFree, IsolationUnavailable, Readiness, read_patch_from_artifact
+
+log = logging.getLogger("ramspan.worker")
 
 NETWORK = "ramspan-eval"
 SITE_PACKAGES = "/usr/local/lib/python3.12/dist-packages"
 START_TIMEOUT_S = 900.0
 START_ATTEMPTS = 2
+GPU_FREE_MIB = 2048  # memory the GPU may still show in use before an engine starts
+GPU_FREE_WAIT_S = 120.0  # how long the previous engine's memory may take to come back
+GPU_RESET_WAIT_S = 60.0  # the wait after clearing leftover engines and resetting the GPU
 BUILDER = "b2"  # bump when the candidate build changes, so stale candidate images are rebuilt
 LOG_DIR = Path(os.environ.get("RAMSPAN_ENGINE_LOG_DIR", "/var/log/ramspan-engine"))
 _KV_TOKENS = re.compile(r"GPU KV cache size: ([\d,]+) tokens")
@@ -158,7 +164,7 @@ class ContainerEngine:
         memory not yet released by the previous engine). The second failure is reported."""
         last: EngineStartFailed | None = None
         for attempt in range(START_ATTEMPTS):
-            self._wait_gpu_free()
+            self._ensure_gpu_free()
             try:
                 return self._start_once(image, args)
             except EngineStartFailed as e:
@@ -167,18 +173,63 @@ class ContainerEngine:
         assert last is not None
         raise last
 
-    def _wait_gpu_free(self, limit_mib: int = 2048, timeout_s: float = 120) -> None:
-        """The previous engine's memory must be back before the next measures free memory at start."""
+    def _gpu_used_mib(self) -> int | None:
+        """Memory in use on the GPU as nvidia-smi reports it from the host, or None when it cannot be read."""
         exe = shutil.which("nvidia-smi") or "nvidia-smi"
+        out = subprocess.run(  # noqa: S603
+            [exe, "-i", self.gpu, "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10, check=False,
+        ).stdout.strip()  # fmt: skip
+        return int(out) if out.isdigit() else None
+
+    def _wait_gpu_free(self, limit_mib: int = GPU_FREE_MIB, timeout_s: float = GPU_FREE_WAIT_S) -> int | None:
+        """Wait for the GPU's memory to come back. None once it is free; otherwise the last reading in MiB
+        (-1 when nvidia-smi gave no reading, which counts as not free)."""
         deadline = time.monotonic() + timeout_s
-        while time.monotonic() < deadline:
-            out = subprocess.run(  # noqa: S603
-                [exe, "-i", self.gpu, "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
-                capture_output=True, text=True, timeout=10, check=False,
-            ).stdout.strip()  # fmt: skip
-            if out.isdigit() and int(out) <= limit_mib:
-                return
+        last = -1
+        while True:
+            used = self._gpu_used_mib()
+            if used is not None and used <= limit_mib:
+                return None
+            last = used if used is not None else -1
+            if time.monotonic() >= deadline:
+                return last
             time.sleep(3)
+
+    def _reset_gpu(self) -> None:
+        """One GPU reset; a host that does not allow it (a VM, a process still attached) is reported, not fatal."""
+        exe = shutil.which("nvidia-smi") or "nvidia-smi"
+        r = subprocess.run(  # noqa: S603
+            [exe, "-i", self.gpu, "--gpu-reset"], capture_output=True, text=True, timeout=120, check=False
+        )
+        if r.returncode != 0:
+            log.warning("GPU %s reset not done: %s", self.gpu, (r.stdout + r.stderr).strip()[-200:])
+
+    def _ensure_gpu_free(self) -> None:
+        """The previous engine's memory must be back before the next engine measures free memory at start. If it
+        is not back in time, leftover engines are removed and the GPU is reset once; if memory is still in use,
+        the job stops as an infrastructure fault and is queued again. No engine is measured on a GPU that is
+        partly occupied, and a busy GPU is never the candidate's failure."""
+        busy = self._wait_gpu_free()
+        if busy is None:
+            return
+        log.warning(
+            "GPU %s still uses %s MiB after %.0f s: removing leftover engines, resetting once",
+            self.gpu,
+            busy,
+            GPU_FREE_WAIT_S,
+        )
+        self.stop()
+        self._reset_gpu()
+        busy = self._wait_gpu_free(timeout_s=GPU_RESET_WAIT_S)
+        if busy is None:
+            log.info("GPU %s free after the cleanup", self.gpu)
+            return
+        raise GpuNotFree(
+            f"GPU {self.gpu} still uses {busy} MiB after {GPU_FREE_WAIT_S:.0f} s, a cleanup and a reset"
+            if busy >= 0
+            else f"GPU {self.gpu} memory could not be read after a cleanup and a reset"
+        )
 
     def _start_once(self, image: str, args: dict[str, Any]) -> tuple[str, str, str]:
         name = f"ramspan-engine-{int(time.time() * 1000)}"
