@@ -38,11 +38,15 @@ class JobCancelled(Exception):
 
 
 class WorkerClient:
-    def __init__(self, base_url: str, worker_id: str, keypair: Keypair, network: str) -> None:
+    def __init__(self, base_url: str, worker_id: str, keypair: Keypair | None, network: str) -> None:
+        """``keypair`` None: a remote GPU worker behind the operator's worker door, which identifies it; the
+        worker signs nothing and keeps no lasting key."""
         self.base, self.id, self.kp, self.network = base_url.rstrip("/"), worker_id, keypair, network
         self.http = httpx.Client(timeout=120.0)
 
     def _headers(self, method: str, path: str, body: bytes) -> dict[str, str]:
+        if self.kp is None:
+            return {"x-ramspan-worker": self.id, "content-type": "application/json"}
         ts = int(time.time())
         payload = signing_payload(
             "worker_request",
@@ -62,9 +66,13 @@ class WorkerClient:
             "content-type": "application/json",
         }
 
-    def post(self, path: str, body: dict[str, Any]) -> dict:
+    def post(self, path: str, body: dict[str, Any], job_pass: str | None = None) -> dict:
+        """``job_pass``: the one-job pass from the lease, carried by that job's progress and result."""
         raw = json.dumps(body, default=list).encode()
-        r = self.http.post(self.base + path, content=raw, headers=self._headers("POST", path, raw))
+        headers = self._headers("POST", path, raw)
+        if job_pass:
+            headers["x-ramspan-job-pass"] = job_pass
+        r = self.http.post(self.base + path, content=raw, headers=headers)
         r.raise_for_status()
         return r.json()
 
@@ -79,7 +87,7 @@ class WorkerClient:
         return r.json()
 
 
-def progress_reporter(client: WorkerClient, job_id: str, pace_s: float):
+def progress_reporter(client: WorkerClient, job_id: str, pace_s: float, job_pass: str | None = None):
     """Tell the API where the stage is, at most once a second. Progress is display only, so a failed post is
     logged and forgotten rather than retried: the next event replaces it.
 
@@ -99,7 +107,7 @@ def progress_reporter(client: WorkerClient, job_id: str, pace_s: float):
             return
         last["at"], last["key"] = now_s, key
         try:
-            client.post(f"/v1/worker/jobs/{job_id}/progress", {"event": event})
+            client.post(f"/v1/worker/jobs/{job_id}/progress", {"event": event}, job_pass=job_pass)
         except httpx.HTTPStatusError as e:
             if e.response.status_code == 410:
                 raise JobCancelled(job_id) from e
@@ -131,12 +139,19 @@ class Heartbeat(threading.Thread):
         self._done.set()
 
 
-def deliver(client: WorkerClient, path: str, body: dict[str, Any], attempts: int = 20, wait_s: float = 15.0):
+def deliver(
+    client: WorkerClient,
+    path: str,
+    body: dict[str, Any],
+    attempts: int = 20,
+    wait_s: float = 15.0,
+    job_pass: str | None = None,
+):
     """Post a job's result, retrying while the API cannot be reached or answers with a server error (it may
     be restarting): the result can be hours of GPU work. A refusal (4xx) is final and is raised at once."""
     for attempt in range(1, attempts + 1):
         try:
-            return client.post(path, body)
+            return client.post(path, body, job_pass=job_pass)
         except httpx.HTTPStatusError as e:
             if e.response.status_code < 500 or attempt == attempts:
                 raise
@@ -178,11 +193,10 @@ def run() -> None:
     base = os.environ.get("RAMSPAN_API_ORIGIN", "http://127.0.0.1:8787")
     network = os.environ.get("RAMSPAN_WORKER_NETWORK", "ramspan-devchain")
     uri = os.environ.get("RAMSPAN_WORKER_KEY_URI")
-    if not uri:
-        raise SystemExit(
-            "RAMSPAN_WORKER_KEY_URI is required (a development URI in demo mode; a real signer otherwise)"
-        )
-    keypair = Keypair.create_from_uri(uri)
+    # a remote GPU worker runs without a key: the operator's worker door identifies it by its private tunnel
+    keypair = Keypair.create_from_uri(uri) if uri else None
+    if keypair is None:
+        log.info("no worker key: requests are identified by the operator's worker door")
     client = WorkerClient(base, worker_id, keypair, network)
     provider = build_provider()
     log.info("worker %s starting with provider %s", worker_id, provider.name)
@@ -216,7 +230,7 @@ def run() -> None:
                     provider,
                     profile,
                     lambda sha: client.get_bytes(f"/v1/worker/artifacts/{sha}"),
-                    progress_reporter(client, job["job_id"], pace_s),
+                    progress_reporter(client, job["job_id"], pace_s, job.get("job_pass")),
                 )
             except JobCancelled:
                 log.warning("job %s was cancelled by the API; stopped without a result", job["job_id"])
@@ -230,6 +244,7 @@ def run() -> None:
                 client,
                 f"/v1/worker/jobs/{job['job_id']}/complete",
                 {"result": json.loads(json.dumps(result, default=list))},
+                job_pass=job.get("job_pass"),
             )
             log.info("completed %s", job["job_id"])
         except httpx.HTTPError:
