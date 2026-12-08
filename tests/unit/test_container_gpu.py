@@ -107,6 +107,32 @@ def test_ready_provider_reports_container_isolation(monkeypatch, tmp_path):
     assert isinstance(champ, RealStack) and champ.image is None and champ.served_model == "qwen3.8-27b-fp8"
 
 
+def test_engines_run_under_the_named_runtime():
+    args = cg.hardened_run_args("e1", "img", "/models/m", "0", runtime="runsc")
+    assert args[:3] == ["run", "--runtime", "runsc"] and "--read-only" in args
+    assert "--runtime" not in cg.hardened_run_args("e1", "img", "/models/m", "0")
+
+
+def test_ready_provider_reports_the_gvisor_sandbox(monkeypatch, tmp_path):
+    p = _ready_provider(monkeypatch, tmp_path, lambda *a, **k: _done(0, '{"nvidia":{},"runsc":{}}'))
+    p.runtime = "runsc"
+    r = p.readiness()
+    assert r.safe_and_ready
+    assert next(c for c in r.checks if c["id"] == "engine_runtime")["ok"]
+    assert next(c for c in r.checks if c["id"] == "isolation")["detail"].startswith("gVisor sandbox")
+    assert p.engine.runtime == "runsc"
+
+
+def test_a_runtime_missing_from_docker_keeps_the_worker_not_ready(monkeypatch, tmp_path):
+    p = _ready_provider(monkeypatch, tmp_path, lambda *a, **k: _done(0, '{"nvidia":{}}'))
+    p.runtime = "runsc"
+    r = p.readiness()
+    assert not r.safe_and_ready
+    assert not next(c for c in r.checks if c["id"] == "engine_runtime")["ok"]
+    with pytest.raises(IsolationUnavailable):
+        p.resolve_stack(None)
+
+
 @pytest.mark.parametrize(
     ("smi", "spec", "ok"),
     [
