@@ -97,12 +97,12 @@ def _ready_provider(monkeypatch, tmp_path, docker, smi="NVIDIA H100 PCIe, 81559 
     return cg.ContainerGpuProvider("img", str(tmp_path), str(args))
 
 
-def test_ready_provider_reports_interim_container_isolation(monkeypatch, tmp_path):
+def test_ready_provider_reports_container_isolation(monkeypatch, tmp_path):
     p = _ready_provider(monkeypatch, tmp_path, lambda *a, **k: _done(0, '{"nvidia":{}}'))
     r = p.readiness()
     assert r.safe_and_ready and r.untrusted_code_isolation and not r.simulated
     iso = next(c for c in r.checks if c["id"] == "isolation")
-    assert "interim" in iso["detail"]
+    assert iso["detail"].startswith("container")
     champ = p.resolve_stack(None)
     assert isinstance(champ, RealStack) and champ.image is None and champ.served_model == "qwen3.8-27b-fp8"
 
