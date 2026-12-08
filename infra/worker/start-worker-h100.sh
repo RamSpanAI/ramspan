@@ -29,6 +29,13 @@ NETWORK=${RAMSPAN_WORKER_NETWORK:-$(curl -fsS --max-time 20 "$API/v1/meta" \
 [ -n "$NETWORK" ] || { echo "no network from $API/v1/meta"; exit 1; }
 echo "network: $NETWORK"
 
+# Engines run in gVisor (runsc with nvproxy), registered in Docker as the runtime "runsc" (see the deployment
+# runbook); RAMSPAN_ENGINE_RUNTIME=runc runs them in plain hardened containers.
+RUNTIME=${RAMSPAN_ENGINE_RUNTIME:-runsc}
+docker info --format '{{json .Runtimes}}' | grep -q "\"$RUNTIME\"" \
+  || { echo "Docker has no runtime named $RUNTIME; register it first (deployment runbook)"; exit 1; }
+echo "engine runtime: $RUNTIME"
+
 systemctl stop "$UNIT" 2>/dev/null || true
 systemctl reset-failed "$UNIT" 2>/dev/null || true
 # Engines run submitted code. Their private network carries the worker's requests and the engines' answers;
@@ -46,7 +53,7 @@ KEYFILE=()
 # (the API releases the job that worker held when the new worker asks for work, and it starts again)
 docker ps -aq --filter label=ramspan=engine | xargs -r docker rm -f >/dev/null
 systemd-run --unit "$UNIT" \
-  --description "RamSpan evaluation worker w-h100-1 (H100 PCIe, container isolation)" \
+  --description "RamSpan evaluation worker w-h100-1 (H100 PCIe, engines in $RUNTIME)" \
   --working-directory "$R/app" \
   -p After=docker.service -p Requires=docker.service \
   -p Restart=always -p RestartSec=10 \
@@ -57,6 +64,7 @@ systemd-run --unit "$UNIT" \
   --setenv RAMSPAN_WORKER_NETWORK="$NETWORK" \
   --setenv RAMSPAN_WORKER_PROVIDER=container-gpu \
   --setenv RAMSPAN_ENGINE_IMAGE=vllm/vllm-openai:v0.34.0 \
+  --setenv RAMSPAN_ENGINE_RUNTIME="$RUNTIME" \
   --setenv RAMSPAN_ENGINE_ARGS_FILE="$ARGS" \
   --setenv RAMSPAN_MODEL_DIR="$R/models/Qwen3.8-27B-FP8" \
   --setenv RAMSPAN_ENGINE_LOG_DIR="$R/logs/engine" \
