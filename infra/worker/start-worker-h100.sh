@@ -2,9 +2,9 @@
 # Start (or restart) the RamSpan evaluation worker w-h100-1 on the H100 host.
 #
 # Everything the worker uses lives under /workspace/ramspan on that host: code and Python (app/), model
-# weights (models/), logs and temp files; the operator's worker door identifies the worker. Nothing is
-# installed into the system: the worker runs as a transient systemd unit, which does not survive a reboot,
-# so run this script again after the host restarts. Engine containers are started by the worker through Docker.
+# weights (models/), logs and temp files; the operator's worker door identifies the worker. The worker runs
+# as a transient systemd unit, which ends at a reboot, so run this script again after the host restarts.
+# Engine containers are started by the worker through Docker.
 #
 #   bash /workspace/ramspan/app/infra/worker/start-worker-h100.sh          # start or restart
 #   systemctl status ramspan-worker-h100                                   # state
