@@ -12,6 +12,10 @@ process limits. The model is mounted read-only. Containers are destroyed when th
 host image and a GPU reset between jobs). A GPU-driver or container-runtime escape would reach the worker host.
 The provider therefore reports ``isolation: container (interim)`` in its readiness, and it is meant for a
 worker that holds nothing beyond its own signing key.
+
+Engines answer the worker over their private network, and the start script drops new connections from the
+engines' bridge to the host. The operator's worker door identifies the worker, and each lease carries a
+one-job pass.
 """
 
 from __future__ import annotations
