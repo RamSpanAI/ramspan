@@ -243,3 +243,71 @@ def test_a_candidate_image_starts_like_the_engine_image(monkeypatch, tmp_path):
     assert (
         'ENTRYPOINT ["vllm","serve"]' in commit and "CMD []" in commit and "WORKDIR /vllm-workspace" in commit
     )
+
+
+# -- the GPU must be free before an engine starts: an earlier engine's memory is never the candidate's fault --
+
+
+def _gpu_engine(monkeypatch, reading):
+    """An engine whose nvidia-smi reading is ``reading(seconds, resets)`` (MiB in use, or None when unreadable).
+    The clock moves only when the engine sleeps, so the waits time out at once."""
+    eng = cg.ContainerEngine("img", "/models/m", "served", {"seed": 0})
+    st = {"t": 0.0, "resets": 0, "stops": 0, "starts": 0}
+
+    def start(image, args):
+        st["starts"] += 1
+        return "http://10.0.0.2:8000", "e1", "GPU KV cache size: 1,000 tokens"
+
+    monkeypatch.setattr(eng, "_gpu_used_mib", lambda: reading(st["t"], st["resets"]))
+    monkeypatch.setattr(cg.time, "monotonic", lambda: st["t"])
+    monkeypatch.setattr(cg.time, "sleep", lambda s: st.__setitem__("t", st["t"] + s))
+    monkeypatch.setattr(eng, "_reset_gpu", lambda: st.__setitem__("resets", st["resets"] + 1))
+    monkeypatch.setattr(eng, "stop", lambda: st.__setitem__("stops", st["stops"] + 1))
+    monkeypatch.setattr(eng, "_start_once", start)
+    return eng, st
+
+
+def test_an_engine_starts_once_the_previous_engines_memory_is_back(monkeypatch):
+    eng, st = _gpu_engine(monkeypatch, lambda t, resets: 30_000 if t < 30 else 500)
+    eng._start_with_retry("img", {})
+    assert st["starts"] == 1 and st["resets"] == 0 and st["stops"] == 0
+
+
+def test_a_gpu_still_busy_after_the_wait_is_cleared_and_reset_once_then_used(monkeypatch):
+    eng, st = _gpu_engine(monkeypatch, lambda t, resets: 30_000 if resets == 0 else 500)
+    eng._start_with_retry("img", {})
+    assert st["starts"] == 1 and st["resets"] == 1 and st["stops"] == 1
+    assert st["t"] >= cg.GPU_FREE_WAIT_S
+
+
+def test_a_gpu_that_stays_busy_stops_the_job_and_starts_no_engine(monkeypatch):
+    eng, st = _gpu_engine(monkeypatch, lambda t, resets: 30_000)
+    with pytest.raises(cg.GpuNotFree, match="still uses 30000 MiB"):
+        eng._start_with_retry("img", {})
+    assert st["starts"] == 0 and st["resets"] == 1
+
+
+def test_an_unreadable_gpu_counts_as_busy(monkeypatch):
+    eng, st = _gpu_engine(monkeypatch, lambda t, resets: None)
+    with pytest.raises(cg.GpuNotFree, match="could not be read"):
+        eng._start_with_retry("img", {})
+    assert st["starts"] == 0
+
+
+def test_a_busy_gpu_is_an_infrastructure_fault_never_a_failed_start():
+    assert issubclass(cg.GpuNotFree, IsolationUnavailable)
+    # screening charges a failed engine start to the candidate; a busy GPU must never be one
+    assert not issubclass(cg.GpuNotFree, cg.EngineStartFailed)
+
+
+def test_a_busy_gpu_during_screening_is_requeued_not_charged_to_the_miner():
+    from ramspan_worker import runner
+
+    class Provider:
+        def resolve_stack(self, artifact):
+            raise cg.GpuNotFree("GPU 0 still uses 30000 MiB after 120 s, a cleanup and a reset")
+
+    out = runner.execute({"champion": {}, "stage": "screen"}, Provider(), None, lambda sha: b"")
+    assert out == {
+        "infra_failure": "GPU not free: GPU 0 still uses 30000 MiB after 120 s, a cleanup and a reset"
+    }
