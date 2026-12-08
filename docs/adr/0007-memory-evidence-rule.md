@@ -13,6 +13,14 @@ earlier full-versus-tight comparison is computed and shown as evidence, with the
 by itself decide. Reduced recomputation is reported and explicitly not sufficient, because a faster stack
 also recomputes less.
 
+**How it is measured.** On a real GPU both parts are measured by the harness. The tighter budget is a
+share of the stock engine's cache memory (the base image, measured once per worker), and the GPU memory
+each engine holds is read on the host against what the stock engine holds at that budget, and a reading counts
+only within that allowance. The resident-conversation capacity is counted from outside: registers
+are opened beyond the stock cache and revisited newest first, and a revisit counts when its answer is right
+and its first token arrives within a fraction of a fresh register's time. The challenger and the champion
+are probed with the same registers in the same check.
+
 **Evidence.** Validated against five known methods in the simulator: 8-bit KV and a fragmentation-aware
 allocator pass; a retention-only method fails (a false negative); an attention-kernel speedup and a
 graph-capture change are correctly rejected. The false negative is kept as a known limitation rather than
