@@ -46,9 +46,11 @@ START_ATTEMPTS = 2
 GPU_FREE_MIB = 2048  # memory the GPU may still show in use before an engine starts
 GPU_FREE_WAIT_S = 120.0  # how long the previous engine's memory may take to come back
 GPU_RESET_WAIT_S = 60.0  # the wait after clearing leftover engines and resetting the GPU
-# Serving may hold more GPU memory than an engine right after start (request buffers, compiled graphs). A reading
-# fails when the engine holds more than the stock engine at the same cache budget plus this headroom.
-SERVING_HEADROOM_MIB = 2048
+# Measured on the H100 PCIe: an engine holds the same GPU memory as the stock engine once ready at the same budget,
+# and up to 3.2 GiB more while serving a heavy load. A candidate may hold the stock engine's ready memory plus
+# READY_MARGIN_MIB once ready, and plus SERVING_HEADROOM_MIB while serving.
+READY_MARGIN_MIB = 1024
+SERVING_HEADROOM_MIB = 4096
 BUILDER = "b2"  # bump when the candidate build changes, so stale candidate images are rebuilt
 LOG_DIR = Path(os.environ.get("RAMSPAN_ENGINE_LOG_DIR", "/var/log/ramspan-engine"))
 _KV_TOKENS = re.compile(r"GPU KV cache size: ([\d,]+) tokens")
@@ -135,6 +137,9 @@ class ContainerEngine:
         self.current: tuple[str, float] | None = None
         self.url: str | None = None
         self._reference: dict[str, int] | None = None  # the stock engine's numbers, measured once per worker
+        self._stock_used: dict[
+            float, int
+        ] = {}  # GPU memory the stock engine holds once ready, per cache budget
         self.sampler = GpuSampler(gpu)  # started with the first engine, not at construction
 
     # -- EngineControl ----------------------------------------------------------------------------
@@ -152,7 +157,15 @@ class ContainerEngine:
             # the tighter budget is a share of the stock engine's cache memory, the same bytes for every stack
             args.pop("gpu-memory-utilization", None)
             args["kv-cache-memory-bytes"] = int(reference["full_kv_bytes"] * kv_share)
+            self._stock_at(
+                kv_share, args
+            )  # the allowance at this budget is what the stock engine holds at it
         url, name, text = self._start_with_retry(image, args)
+        if image != self.base_image:
+            # once ready, a stack holds what the stock engine holds at this budget; more is cache it was not given
+            stock = self._stock_used.get(round(min(1.0, kv_share), 4))
+            if stock and self._settled_used_mib() > stock + READY_MARGIN_MIB:
+                stack.budget_breaches += 1
         if kv_share >= 0.9999:
             # the cache size the engine prints is kept for the report; budgets and scores use the stock engine's
             m = _KV_TOKENS.search(text)
@@ -170,17 +183,35 @@ class ContainerEngine:
             self.stop()
             _url, _name, text = self._start_with_retry(self.base_image, dict(self.engine_args))
             g, m = _KV_GIB.search(text), _KV_TOKENS.search(text)
-            time.sleep(10)  # let start-up allocations settle before reading what the engine holds
-            used = [self._gpu_used_mib() or 0 for _ in range(3)]
+            used = self._settled_used_mib()
             self.stop()
-            if not g or not max(used):
+            if not g or not used:
                 raise IsolationUnavailable("the stock engine's cache memory or GPU memory could not be read")
             self._reference = {
                 "full_kv_bytes": int(float(g.group(1)) * 2**30),
                 "kv_tokens": int(m.group(1).replace(",", "")) if m else 0,
-                "used_mib": max(used),
+                "used_mib": used,
             }
+            self._stock_used[1.0] = used
         return self._reference
+
+    def _stock_at(self, kv_share: float, args: dict[str, Any]) -> None:
+        """The GPU memory the stock engine holds once ready at this cache budget, read on the host; measured once per
+        worker and budget, before any candidate runs at it."""
+        key = round(kv_share, 4)
+        if key in self._stock_used:
+            return
+        self.stop()
+        self._start_with_retry(self.base_image, args)
+        used = self._settled_used_mib()
+        self.stop()
+        if not used:
+            raise IsolationUnavailable("the stock engine's GPU memory could not be read")
+        self._stock_used[key] = used
+
+    def _settled_used_mib(self) -> int:
+        time.sleep(10)  # let start-up allocations settle before reading what the engine holds
+        return max(self._gpu_used_mib() or 0 for _ in range(3))
 
     def reference_kv_tokens(self) -> int:
         """The stock engine's cache size in tokens (0 before the reference is measured)."""
@@ -188,12 +219,9 @@ class ContainerEngine:
 
     def allowance_mib(self, kv_share: float) -> int | None:
         """GPU memory a stack may hold while serving at this share of the cache budget: what the stock engine holds
-        at that budget, plus serving headroom. None before the reference is measured."""
-        ref = self._reference
-        if ref is None:
-            return None
-        cache_mib = ref["full_kv_bytes"] / 2**20
-        return int(ref["used_mib"] - (1 - min(1.0, kv_share)) * cache_mib + SERVING_HEADROOM_MIB)
+        once ready at that budget, measured on this worker, plus serving headroom. None before it is measured."""
+        used = self._stock_used.get(round(min(1.0, kv_share), 4))
+        return None if used is None else used + SERVING_HEADROOM_MIB
 
     def _start_with_retry(self, image: str, args: dict[str, Any]) -> tuple[str, str, str]:
         """Start an engine; one retry, because a start can fail for reasons that are not the stack's own (GPU
