@@ -8,9 +8,11 @@ Engine containers are hardened: an internal Docker network with no route out, a 
 in-memory scratch space for the home directory and /tmp (the engine compiles and loads kernels there), every Linux capability dropped, no privilege escalation, and memory, CPU and
 process limits. The model is mounted read-only. Containers are destroyed when the stack changes.
 
-Containers share the host's kernel and GPU driver, so the worker host holds only its one-job passes. The
-profile's full boundary is a hardware VM with whole-GPU passthrough, a verified read-only host image and a GPU
-reset between jobs. The provider reports ``isolation: container`` in its readiness.
+With ``RAMSPAN_ENGINE_RUNTIME=runsc`` each engine container runs in gVisor (nvproxy for the GPU), on its own
+user-space kernel; the host's kernel sees only gVisor. Containers share the host's GPU driver, so the worker host
+holds only its one-job passes. The profile's full boundary is a hardware VM with whole-GPU passthrough, a verified
+read-only host image and a GPU reset between jobs. The provider reports its isolation (gVisor sandbox or
+container) in its readiness.
 
 Engines answer the worker over their private network, and the start script drops new connections from the
 engines' bridge to the host. The operator's worker door identifies the worker, and each lease carries a
@@ -77,10 +79,13 @@ def engine_flags(args: dict[str, Any]) -> list[str]:
     return out
 
 
-def hardened_run_args(name: str, image: str, model_dir: str, gpu: str) -> list[str]:
-    """``docker run`` options for an engine container (see the module docstring)."""
+def hardened_run_args(
+    name: str, image: str, model_dir: str, gpu: str, runtime: str | None = None
+) -> list[str]:
+    """``docker run`` options for an engine container (see the module docstring). ``runtime`` names the container
+    runtime, e.g. ``runsc`` (gVisor with nvproxy): each engine then runs on its own user-space kernel."""
     return [
-        "run", "-d", "--name", name,
+        "run", *(["--runtime", runtime] if runtime else []), "-d", "--name", name,
         "--gpus", f"device={gpu}",
         "--network", NETWORK,
         "--read-only",
@@ -131,9 +136,9 @@ class ContainerEngine:
     """One engine on the GPU at a time (``realengine.EngineControl``)."""
 
     def __init__(self, base_image: str, model_dir: str, served_model: str, engine_args: dict[str, Any],
-                 gpu: str = "0", margin_mib: int = 1536) -> None:  # fmt: skip
+                 gpu: str = "0", margin_mib: int = 1536, runtime: str | None = None) -> None:  # fmt: skip
         self.base_image, self.model_dir, self.served_model = base_image, model_dir, served_model
-        self.engine_args, self.gpu, self.margin_mib = engine_args, gpu, margin_mib
+        self.engine_args, self.gpu, self.margin_mib, self.runtime = engine_args, gpu, margin_mib, runtime
         self.current: tuple[str, float] | None = None
         self.url: str | None = None
         self._reference: dict[str, int] | None = None  # the stock engine's numbers, measured once per worker
@@ -297,7 +302,7 @@ class ContainerEngine:
 
     def _start_once(self, image: str, args: dict[str, Any]) -> tuple[str, str, str]:
         name = f"ramspan-engine-{int(time.time() * 1000)}"
-        cmd = [*hardened_run_args(name, image, self.model_dir, self.gpu), "--model", "/model",
+        cmd = [*hardened_run_args(name, image, self.model_dir, self.gpu, self.runtime), "--model", "/model",
                "--served-model-name", self.served_model,
                "--host", "0.0.0.0",  # noqa: S104 - inside the container, on the internal network only
                "--port", "8000", *engine_flags(args)]  # fmt: skip
@@ -365,8 +370,15 @@ def gpu_matches(smi: str, spec: dict[str, Any]) -> bool:
 class ContainerGpuProvider:
     name = "container-gpu"
 
-    def __init__(self, base_image: str, model_dir: str, engine_args_file: str, gpu: str = "0") -> None:
-        self.base_image, self.model_dir, self.gpu = base_image, model_dir, gpu
+    def __init__(
+        self,
+        base_image: str,
+        model_dir: str,
+        engine_args_file: str,
+        gpu: str = "0",
+        runtime: str | None = None,
+    ) -> None:
+        self.base_image, self.model_dir, self.gpu, self.runtime = base_image, model_dir, gpu, runtime
         self.engine_args_file = engine_args_file
         cfg = json.loads(Path(engine_args_file).read_text()) if Path(engine_args_file).exists() else {}
         self.served_model = (cfg.get("model") or {}).get("repo", "model").split("/")[-1].lower()
@@ -381,7 +393,12 @@ class ContainerGpuProvider:
             if _docker("network", "inspect", NETWORK).returncode != 0:
                 _docker("network", "create", "--internal", NETWORK)
             self._engine = ContainerEngine(
-                self.base_image, self.model_dir, self.served_model, self.engine_args, self.gpu
+                self.base_image,
+                self.model_dir,
+                self.served_model,
+                self.engine_args,
+                self.gpu,
+                runtime=self.runtime,
             )
         return self._engine
 
@@ -399,6 +416,14 @@ class ContainerGpuProvider:
         checks.append(
             self._check("nvidia_runtime", nv, "NVIDIA container runtime" if nv else "no NVIDIA runtime")
         )
+        if self.runtime:
+            rt_ok = f'"{self.runtime}"' in runtimes
+            detail = (
+                f"engine runtime {self.runtime}"
+                if rt_ok
+                else f"runtime {self.runtime} is not registered in Docker"
+            )
+            checks.append(self._check("engine_runtime", rt_ok, detail))
         smi = subprocess.run(  # noqa: S603
             [shutil.which("nvidia-smi") or "nvidia-smi", "-i", self.gpu, "--query-gpu=name,memory.total",
              "--format=csv,noheader"], capture_output=True, text=True, timeout=20, check=False,
@@ -422,9 +447,12 @@ class ContainerGpuProvider:
         )
         args_ok = bool(self.engine_args)
         checks.append(self._check("engine_args", args_ok, self.engine_args_file))
-        checks.append(
-            self._check("isolation", True, "container: each stack in its own hardened engine container")
+        isolation = (
+            "gVisor sandbox: each stack in its own hardened container on its own user-space kernel"
+            if self.runtime == "runsc"
+            else "container: each stack in its own hardened engine container"
         )
+        checks.append(self._check("isolation", True, isolation))
         ready = all(c["ok"] for c in checks)
         return Readiness(self.name, True, ready, ready, False, checks)
 
@@ -493,4 +521,5 @@ def from_env() -> ContainerGpuProvider:
         os.environ.get("RAMSPAN_MODEL_DIR", "/opt/ramspan/models/Qwen3.8-27B-FP8"),
         os.environ.get("RAMSPAN_ENGINE_ARGS_FILE", str(default_args)),
         os.environ.get("RAMSPAN_GPU_INDEX", "0"),
+        runtime=os.environ.get("RAMSPAN_ENGINE_RUNTIME") or None,
     )
