@@ -19,7 +19,7 @@ class Client:
     def __init__(self, failures: list[Exception] | None = None) -> None:
         self.failures, self.posts = list(failures or []), []
 
-    def post(self, path: str, body: dict) -> dict:
+    def post(self, path: str, body: dict, job_pass: str | None = None) -> dict:
         self.posts.append((path, body))
         if self.failures:
             raise self.failures.pop(0)

@@ -152,7 +152,13 @@ def test_only_the_baseline_is_measured_once_on_the_gpu_and_every_worker_takes_it
     assert payload["stage"] == "calibration" and "known_score_milli_rps" not in payload
     result = execute(payload, provider(), profile(ctx), lambda sha: artifact_bytes(ctx, sha))
     assert not result["score_known"] and result["capacity_milli_rps"] > 0
-    queue.complete(ctx, "w-op-1", payload["job_id"], json.loads(json.dumps(result, default=list)))
+    queue.complete(
+        ctx,
+        "w-op-1",
+        payload["job_id"],
+        json.loads(json.dumps(result, default=list)),
+        job_pass=payload["job_pass"],
+    )
     v0 = _v0_baselines(ctx)
     assert v0 and v0["capacity_milli_rps"] == result["capacity_milli_rps"]
     with tx(ctx.engine) as conn:
