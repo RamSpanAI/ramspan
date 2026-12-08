@@ -31,6 +31,17 @@ what follows is the procedure to review before asking for it.
   `RAMSPAN_WORKER_KEY_URI` (a development key). A remote GPU worker uses its door: the API reads
   `RAMSPAN_WORKER_DOOR_KEY_FILE`, and the worker door (`infra/nginx/ramspan-worker-door.conf`) adds the same
   secret and the worker's name to everything it forwards from that worker's tunnel.
+- Engine runtime: a GPU worker runs every engine in gVisor (`runsc` with nvproxy) by default
+  (`RAMSPAN_ENGINE_RUNTIME`, set by `infra/worker/start-worker-h100.sh`). Register it in Docker once and
+  restart Docker; the default runtime stays `runc`:
+
+  ```json
+  "runtimes": {"runsc": {"path": "/workspace/ramspan/tools/gvisor/runsc",
+                          "runtimeArgs": ["--nvproxy", "--nvproxy-docker", "--systemd-cgroup"]}}
+  ```
+
+  `--systemd-cgroup` matches Docker's systemd cgroup driver. The driver version must be one
+  `runsc nvproxy list-supported-drivers` lists.
 
 ## Before switching intake on
 
