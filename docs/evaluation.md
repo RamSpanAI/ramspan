@@ -176,11 +176,11 @@ Only a winning reading gets here. Each check answers a question the reading alon
   misses the margin gets one more before it fails, because one noisy run must not decide a winner.
   On a real GPU both parts are measured from outside the candidate. The tighter budget is 75% of the
   stock engine's cache memory (the profile's base image with no submitted code, measured once per worker),
-  the same bytes for every stack. During every reading the worker reads on the host how much GPU memory
-  the engine holds; a reading fails when it holds more than the stock engine at that budget plus 2 GiB of
-  serving headroom, so every stack is read against the same budget. Resident conversations
+  the same bytes for every stack. The worker reads on the host how much GPU memory each engine holds and
+  compares it with the stock engine at the same budget: once ready, an engine may hold at most 1 GiB more;
+  while serving, at most 4 GiB more. So every stack is read against the same budget. Resident conversations
   are counted by opening more long registers than the stock engine's cache holds, then returning to them
-  newest first with a question about a record not asked before: a right answer that starts within 40% of
+  newest first with a question about a record not asked before: a right answer that starts within half of
   a fresh register's time came from the kept cache. The challenger and the champion get the same
   registers. Budgets and scores come from these measurements alone.
 - **Short-request control (P-ctl)** — one 10-minute run of short single-turn requests. A stack that wins
