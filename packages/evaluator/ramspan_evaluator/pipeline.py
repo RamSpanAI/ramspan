@@ -58,6 +58,12 @@ class CalibrationMissing(RuntimeError):
 REFERENCE = StackParams("ramspan-quality-reference-16bit", base_accuracy_bp=9100)
 
 
+def _memory_detail(stack) -> str:
+    """The reading that went over its limit, with both numbers, for a real engine's report."""
+    note = getattr(stack, "memory_note", None)
+    return f" ({note})" if note else ""
+
+
 def _sim(stack) -> bool:
     """Simulated stacks are ``StackParams``; a real-engine stack says ``simulated = False``."""
     return getattr(stack, "simulated", True)
@@ -266,7 +272,7 @@ def _screen(
             "decisive_failure": "memory_ceiling",
             "simulated": _sim(params),
             "gpu_centi": 20,
-            "explanation": "Peak GPU memory exceeded the profile ceiling at low load.",
+            "explanation": "GPU memory went over its limit at low load." + _memory_detail(params),
             "checks": checks,
         }
     items = bank.screening
@@ -337,7 +343,8 @@ def _screen(
             "decisive_failure": "memory_ceiling",
             "simulated": _sim(params),
             "gpu_centi": SCREEN_CENTI,
-            "explanation": "Peak GPU memory exceeded the profile ceiling under the screening load.",
+            "explanation": "GPU memory went over its limit under the screening load."
+            + _memory_detail(params),
             "checks": checks,
         }
     checks.append("memory ceiling: ok (speed is not judged here)")
