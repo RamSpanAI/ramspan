@@ -105,6 +105,9 @@ def test_a_ready_engine_holds_what_the_stock_engine_holds_at_that_budget(monkeyp
     larger = _stack(eng)
     eng.ensure(larger, 0.75)
     assert larger.budget_breaches == 1 and larger.exceeds_memory_ceiling
+    limit = 66_500 + cg.READY_MARGIN_MIB
+    assert larger.memory_note == f"held {limit + 1:,} MiB once ready, limit {limit:,} MiB"
+    assert honest.memory_note is None
 
 
 def test_an_unreadable_stock_engine_is_an_infrastructure_fault(monkeypatch):
@@ -144,12 +147,17 @@ def test_an_engine_over_its_allowance_fails_the_reading():
     stack._ready(0.75)
     assert stack._note_memory() is False
     assert stack.budget_breaches == 1 and stack.exceeds_memory_ceiling
+    # the report names the reading and its limit
+    limit = stack.engine.allowance_mib(0.75)
+    assert stack.memory_note == f"peak 71,500 MiB while serving, limit {limit:,} MiB"
+    assert pipeline._memory_detail(stack) == f" ({stack.memory_note})"
 
 
 def test_an_engine_within_its_budget_passes_the_reading():
     stack = _stack(_HostEngine(peak=60_500))
     stack._ready(0.75)
     assert stack._note_memory() is True and stack.budget_breaches == 0
+    assert stack.memory_note is None and pipeline._memory_detail(stack) == ""
     stack._ready(1.0)
     assert stack._note_memory() is True  # the same peak is well within the full budget's allowance
 
