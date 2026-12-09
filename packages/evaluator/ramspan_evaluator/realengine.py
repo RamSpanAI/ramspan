@@ -373,6 +373,7 @@ class RealStack:
     start_peak_mib: int = 0  # engine start-up peak, reported only
     ceiling_breaches: int = 0
     budget_breaches: int = 0  # readings that held more GPU memory than the stock engine at that budget allows
+    memory_note: str | None = None  # the first reading over its limit, with both numbers, for the report
     concurrency: int = 64
     _kv_share: float = field(default=1.0, repr=False)
     _prompts: Prompts | None = field(default=None, repr=False)
@@ -400,13 +401,17 @@ class RealStack:
         this budget: a reading counts only while the engine stays within that allowance."""
         peak = self.engine.peak_mib()
         self.peak_seen_mib = max(self.peak_seen_mib, peak)
-        ok = peak <= self.engine.ceiling_mib()
+        ceiling = self.engine.ceiling_mib()
+        ok = peak <= ceiling
         if not ok:
             self.ceiling_breaches += 1
         allowance = getattr(self.engine, "allowance_mib", lambda _share: None)(self._kv_share)
         if allowance is not None and peak > allowance:
             self.budget_breaches += 1
             ok = False
+        if not ok and self.memory_note is None:
+            limit = min(ceiling, allowance) if allowance is not None else ceiling
+            self.memory_note = f"peak {peak:,} MiB while serving, limit {limit:,} MiB"
         return ok
 
     # -- capacity readings ------------------------------------------------------------------------
