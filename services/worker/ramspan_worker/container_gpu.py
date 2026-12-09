@@ -49,10 +49,11 @@ GPU_FREE_MIB = 2048  # memory the GPU may still show in use before an engine sta
 GPU_FREE_WAIT_S = 120.0  # how long the previous engine's memory may take to come back
 GPU_RESET_WAIT_S = 60.0  # the wait after clearing leftover engines and resetting the GPU
 # Measured on the H100 PCIe: an engine holds the same GPU memory as the stock engine once ready at the same budget,
-# and up to 3.2 GiB more while serving a heavy load. A candidate may hold the stock engine's ready memory plus
-# READY_MARGIN_MIB once ready, and plus SERVING_HEADROOM_MIB while serving.
+# and up to 4.2 GiB more while answering the screening questions (64 at a time, prompts up to 32k tokens). A
+# candidate may hold the stock engine's ready memory plus READY_MARGIN_MIB once ready, and plus SERVING_HEADROOM_MIB
+# while serving; at the full budget the profile's ceiling is the lower of the two limits.
 READY_MARGIN_MIB = 1024
-SERVING_HEADROOM_MIB = 4096
+SERVING_HEADROOM_MIB = 5120
 BUILDER = "b2"  # bump when the candidate build changes, so stale candidate images are rebuilt
 LOG_DIR = Path(os.environ.get("RAMSPAN_ENGINE_LOG_DIR", "/var/log/ramspan-engine"))
 _KV_TOKENS = re.compile(r"GPU KV cache size: ([\d,]+) tokens")
@@ -169,8 +170,13 @@ class ContainerEngine:
         if image != self.base_image:
             # once ready, a stack holds what the stock engine holds at this budget; more is cache it was not given
             stock = self._stock_used.get(round(min(1.0, kv_share), 4))
-            if stock and self._settled_used_mib() > stock + READY_MARGIN_MIB:
+            used = self._settled_used_mib() if stock else 0
+            if stock and used > stock + READY_MARGIN_MIB:
                 stack.budget_breaches += 1
+                if getattr(stack, "memory_note", None) is None:
+                    stack.memory_note = (
+                        f"held {used:,} MiB once ready, limit {stock + READY_MARGIN_MIB:,} MiB"
+                    )
         if kv_share >= 0.9999:
             # the cache size the engine prints is kept for the report; budgets and scores use the stock engine's
             m = _KV_TOKENS.search(text)
