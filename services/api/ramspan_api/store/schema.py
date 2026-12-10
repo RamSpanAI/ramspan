@@ -583,6 +583,28 @@ Index(
     client_auth_attempts.c.at,
 )
 
+# A client who forgot their password asks for a new sign-in link; RamSpan sends one to the account's email.
+client_help_requests = Table(
+    "client_help_requests",
+    metadata,
+    Column("id", String(40), primary_key=True),
+    Column("email", String(254), nullable=False),  # as typed, trimmed
+    Column(
+        "account_id", String(40), ForeignKey("client_accounts.id", ondelete="CASCADE")
+    ),  # the live account then
+    Column("kind", String(20), nullable=False, server_default=text("'password'")),
+    ts("created_at", False, True),
+    ts("handled_at"),
+    Column("handled_by", String(120)),
+    CheckConstraint("kind in ('password')", name="kind"),
+)
+Index(
+    "ix_client_help_requests_open",
+    client_help_requests.c.created_at,
+    postgresql_where=text("handled_at is null"),
+)
+Index("ix_client_help_requests_account", client_help_requests.c.account_id)
+
 profile_requests = Table(
     "profile_requests",
     metadata,

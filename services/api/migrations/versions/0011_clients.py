@@ -1,7 +1,8 @@
 """clients: accounts, profile requests and calls
 
 Companies that serve models on their own GPUs sign in on the site with an email address and a password, describe
-their setup, ask for a profile of it, follow the request and book calls with the team. Passwords and session tokens
+their setup, ask for a profile of it, follow the request and book calls with the team. A client who forgot their
+password asks for a new sign-in link. Passwords and session tokens
 are stored only as hashes. One team calendar: one call per slot, open in weekly windows of the team's time zone.
 
 Revision ID: 0011
@@ -106,6 +107,25 @@ def upgrade() -> None:
         _ts("at", False, True),
     )
     op.create_index("ix_client_auth_attempts_key", "client_auth_attempts", ["kind", "key", "at"])
+
+    op.create_table(
+        "client_help_requests",
+        sa.Column("id", sa.String(40), primary_key=True),
+        sa.Column("email", sa.String(254), nullable=False),
+        sa.Column("account_id", sa.String(40), sa.ForeignKey("client_accounts.id", ondelete="CASCADE")),
+        sa.Column("kind", sa.String(20), nullable=False, server_default=sa.text("'password'")),
+        _ts("created_at", False, True),
+        _ts("handled_at"),
+        sa.Column("handled_by", sa.String(120)),
+        sa.CheckConstraint("kind in ('password')", name="ck_client_help_requests_kind"),
+    )
+    op.create_index(
+        "ix_client_help_requests_open",
+        "client_help_requests",
+        ["created_at"],
+        postgresql_where=sa.text("handled_at is null"),
+    )
+    op.create_index("ix_client_help_requests_account", "client_help_requests", ["account_id"])
 
     op.create_table(
         "profile_requests",
@@ -221,6 +241,7 @@ def downgrade() -> None:
         "booking_settings",
         "profile_request_events",
         "profile_requests",
+        "client_help_requests",
         "client_auth_attempts",
         "client_invites",
         "client_sessions",
