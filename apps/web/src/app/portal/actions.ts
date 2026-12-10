@@ -21,9 +21,37 @@ function safeNext(value: string, fallback: string): string {
   return value.startsWith("/portal") && !value.startsWith("//") ? value : fallback;
 }
 
-function failed(e: unknown, fields?: Record<string, string>): FormState {
+function minutes(seconds: number): string {
+  const m = Math.max(1, Math.ceil(seconds / 60));
+  return m === 1 ? "1 minute" : `${m} minutes`;
+}
+
+/**
+ * Turns an API refusal into form state. `fields` are this form's own inline messages for the error; when
+ * they say everything, the form shows no extra banner. Only signed_out ends a session: the cookie goes and
+ * the client signs in again, then returns to `back`.
+ */
+async function failed(e: unknown, fields?: Record<string, string>, back?: string): Promise<FormState> {
   if (e instanceof PortalError) {
-    return { status: "error", code: e.code, message: e.message, fields, at: Date.now() };
+    if (e.code === "signed_out") {
+      await clearSession();
+      redirect(`/portal/signin?ended=1${back ? `&next=${encodeURIComponent(back)}` : ""}`);
+    }
+    if (fields) return { status: "error", code: e.code, fields, at: Date.now() };
+    if (e.code === "invalid_input" && e.fields) {
+      return {
+        status: "error",
+        code: e.code,
+        message: "Check the fields marked below.",
+        fields: e.fields,
+        at: Date.now(),
+      };
+    }
+    if (e.code === "too_many_attempts") {
+      const wait = e.retryAfter ? `Try again in ${minutes(e.retryAfter)}.` : e.message;
+      return { status: "error", code: e.code, message: wait, at: Date.now() };
+    }
+    return { status: "error", code: e.code, message: e.message, at: Date.now() };
   }
   return {
     status: "error",
@@ -33,6 +61,7 @@ function failed(e: unknown, fields?: Record<string, string>): FormState {
   };
 }
 
+/** Client-side style checks that failed on the server too: inline messages only. */
 function invalid(fields: Record<string, string>): FormState {
   return { status: "error", code: "invalid_input", fields, at: Date.now() };
 }
@@ -60,9 +89,9 @@ export async function signUpAction(_: FormState, form: FormData): Promise<FormSt
     await setSession(out.session);
   } catch (e) {
     if (e instanceof PortalError && e.code === "email_taken")
-      return failed(e, { email: "An account with this email exists." });
-    if (e instanceof PortalError && e.code === "weak_password") return failed(e, { password: e.message });
-    return failed(e);
+      return await failed(e, { email: "An account with this email exists." });
+    if (e instanceof PortalError && e.code === "weak_password") return await failed(e, { password: e.message });
+    return await failed(e);
   }
   redirect(safeNext(text(form, "next"), "/portal/welcome"));
 }
@@ -89,7 +118,7 @@ export async function signInAction(_: FormState, form: FormData): Promise<FormSt
         fields: { password: "Check your password." },
         at: Date.now(),
       };
-    return failed(e);
+    return await failed(e);
   }
   redirect(safeNext(text(form, "next"), "/portal"));
 }
@@ -119,8 +148,8 @@ export async function acceptInviteAction(token: string, _: FormState, form: Form
     );
     await setSession(out.session);
   } catch (e) {
-    if (e instanceof PortalError && e.code === "weak_password") return failed(e, { password: e.message });
-    return failed(e);
+    if (e instanceof PortalError && e.code === "weak_password") return await failed(e, { password: e.message });
+    return await failed(e);
   }
   redirect("/portal/welcome");
 }
@@ -139,7 +168,7 @@ export async function saveProfileAction(_: FormState, form: FormData): Promise<F
       body: { name, company, job_title: text(form, "job_title"), phone: text(form, "phone") },
     });
   } catch (e) {
-    return failed(e);
+    return await failed(e, undefined, "/portal/account");
   }
   refresh();
   return { status: "ok", message: "Your details are saved.", at: Date.now() };
@@ -159,9 +188,9 @@ export async function changePasswordAction(_: FormState, form: FormData): Promis
     await clientApi("POST", "/me/password", { body: { current_password: current, new_password: next } });
   } catch (e) {
     if (e instanceof PortalError && e.code === "bad_credentials")
-      return failed(e, { current_password: "That isn't your current password." });
-    if (e instanceof PortalError && e.code === "weak_password") return failed(e, { new_password: e.message });
-    return failed(e);
+      return await failed(e, { current_password: "That isn't your current password." });
+    if (e instanceof PortalError && e.code === "weak_password") return await failed(e, { new_password: e.message });
+    return await failed(e, undefined, "/portal/account");
   }
   return {
     status: "ok",
@@ -186,6 +215,9 @@ export async function saveRequestAction(input: {
       : await clientApi<{ request: RequestDetail }>("POST", "/requests", { body });
     return { ok: true, id: out.request.id };
   } catch (e) {
+    if (e instanceof PortalError && e.code === "signed_out") await clearSession();
+    if (e instanceof PortalError && e.code === "invalid_input" && e.fields)
+      return { ok: false, code: e.code, message: Object.values(e.fields).join(" ") };
     if (e instanceof PortalError) return { ok: false, code: e.code, message: e.message };
     return { ok: false, code: "unreachable", message: "Something interrupted the request. Try again in a moment." };
   }
@@ -197,7 +229,7 @@ export async function withdrawRequestAction(id: string, _: FormState, form: Form
       body: { reason: text(form, "reason") || undefined },
     });
   } catch (e) {
-    return failed(e);
+    return await failed(e, undefined, `/portal/requests/${id}`);
   }
   redirect(`/portal/requests/${encodeURIComponent(id)}?flash=withdrawn`);
 }
@@ -228,6 +260,7 @@ export async function bookCallAction(input: {
         });
     return { ok: true, booking: out.booking };
   } catch (e) {
+    if (e instanceof PortalError && e.code === "signed_out") await clearSession();
     if (e instanceof PortalError) return { ok: false, code: e.code, message: e.message };
     return { ok: false, code: "unreachable", message: "Something interrupted the booking. Try again in a moment." };
   }
@@ -240,7 +273,7 @@ export async function cancelCallAction(id: string, from: string, _: FormState, f
       body: { reason: text(form, "reason") || undefined },
     });
   } catch (e) {
-    return failed(e);
+    return await failed(e, undefined, safeNext(from, "/portal/calls"));
   }
   redirect(`${safeNext(from, "/portal/calls")}?flash=cancelled`);
 }

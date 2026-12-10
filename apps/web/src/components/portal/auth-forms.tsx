@@ -63,7 +63,7 @@ export function SignUpForm({ next }: { next?: string }) {
     }
   };
   const emailTaken = state.code === "email_taken" && errs.error("email");
-  const formLevel = state.status === "error" && !state.fields ? state : undefined;
+  const formLevel = state;
 
   return (
     <form ref={form} action={action} onSubmit={onSubmit} noValidate className="space-y-5">
@@ -248,7 +248,7 @@ export function InviteForm({ token, email }: { token: string; email: string }) {
       <input type="hidden" name="email" value={email} />
       {/* lets password managers save the pair under the right account */}
       <input type="email" name="username" value={email} autoComplete="username" readOnly hidden />
-      <FormAlert state={state.status === "error" && !state.fields ? state : undefined} />
+      <FormAlert state={state} />
       <PasswordField
         label="Choose a password"
         value={password}

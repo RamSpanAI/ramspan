@@ -54,7 +54,7 @@ export function ProfileForm({ account }: { account: Account }) {
   };
   return (
     <form ref={form} action={action} onSubmit={onSubmit} noValidate className="space-y-5">
-      <FormAlert state={state.status === "error" && !state.fields ? state : undefined} />
+      <FormAlert state={state} />
       <div className="grid gap-5 sm:grid-cols-2">
         <TextField
           label="Full name"
@@ -147,7 +147,7 @@ export function PasswordForm({ email }: { email: string }) {
     <form ref={form} action={action} onSubmit={onSubmit} noValidate className="space-y-5">
       <input type="hidden" name="email" value={email} />
       <input type="email" name="username" value={email} autoComplete="username" readOnly hidden />
-      <FormAlert state={state.status === "error" && !state.fields ? state : undefined} />
+      <FormAlert state={state} />
       <div className="grid gap-5 sm:grid-cols-2">
         <PasswordField
           label="Current password"
