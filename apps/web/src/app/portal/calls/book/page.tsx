@@ -63,7 +63,7 @@ export default async function BookPage({
         requests={requests.filter((r) => !isClosed(r.status)).map((r) => ({ id: r.id, title: r.title }))}
         initialRequest={request}
         reschedule={moving}
-        upcomingCount={upcoming(bookings).length}
+        mine={upcoming(bookings)}
         requestTitles={Object.fromEntries(requests.map((r) => [r.id, r.title]))}
       />
     </PortalPage>
