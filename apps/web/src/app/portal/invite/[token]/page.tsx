@@ -24,7 +24,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
         <AuthHeading
           eyebrow="Your link"
           title="This link has been used or has expired"
-          lede="Each link works once and for a limited time. If you already chose a password, sign in. Otherwise, ask for a new sign-in link and the RamSpan team will send one to your email."
+          lede="Each link works once and for a limited time. If you already chose a password, sign in. Otherwise, ask for a new link and it comes to your email."
         />
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href="/portal/signin" className={btn({ variant: "primary", size: "lg" })}>

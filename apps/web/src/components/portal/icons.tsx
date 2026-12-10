@@ -177,6 +177,13 @@ export const AlertIcon = (p: P) => (
     <path d="M12 7.5v5.5M12 16.2v.3" />
   </Icon>
 );
+export const MailIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="3.5" y="5.5" width="17" height="13" rx="2.2" />
+    <path d="M4.5 7.5l7.5 5.5 7.5-5.5" />
+  </Icon>
+);
+
 export const InfoIcon = (p: P) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="8.5" />
