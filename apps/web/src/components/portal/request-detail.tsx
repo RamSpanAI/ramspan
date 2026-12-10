@@ -5,6 +5,7 @@ import { CodeBlock, CopyButton } from "@/components/portal/code-block";
 import { ConfirmDialog } from "@/components/portal/dialog";
 import {
   CalendarIcon,
+  ChevronDown,
   EditIcon,
   ExternalIcon,
   MessageIcon,
@@ -59,16 +60,29 @@ export function RequestDetailView({
           <RequestStatusPill status={r.status} label={r.status_label} />
           {r.matched && !closed && <MatchBadge />}
         </div>
-        <h1 className="font-display text-balance mt-4 max-w-4xl text-[28px] leading-[1.12] text-text sm:text-[38px]">
-          {r.title}
+        <h1 className="font-display mt-4 max-w-5xl text-[28px] leading-[1.15] text-text sm:text-[38px]">
+          {r.title.split(" · ").map((part, i) => (
+            <span key={i} className="inline-block max-w-full break-words">
+              {i > 0 && (
+                <span aria-hidden className="mx-2 text-faint">
+                  ·
+                </span>
+              )}
+              {part}
+            </span>
+          ))}
         </h1>
         <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-muted">
           <span>Sent {shortDate(r.created_at)}</span>
-          <span aria-hidden className="text-faint">·</span>
+          <span aria-hidden className="text-faint">
+            ·
+          </span>
           <span>
             Updated <TimeAgo at={r.updated_at} />
           </span>
-          <span aria-hidden className="text-faint">·</span>
+          <span aria-hidden className="text-faint">
+            ·
+          </span>
           <span className="num font-mono text-[12.5px] text-faint">{r.id}</span>
         </p>
       </header>
@@ -105,15 +119,17 @@ export function RequestDetailView({
         </div>
       </Panel>
 
-      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="grid min-w-0 gap-8">
+      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr]">
+        <div className="order-2 grid min-w-0 gap-8 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-1">
           {r.profile && <LiveResults profile={r.profile} />}
           {r.deploy && <DeployPanel deploy={r.deploy} profile={r.profile} />}
           <Messages messages={messages} />
           <SetupCard r={r} options={options} />
         </div>
-        <aside className="grid gap-6">
+        <div className="order-1 lg:order-none lg:col-start-2 lg:row-start-1">
           <NextStep r={r} upcomingCall={upcomingCall} />
+        </div>
+        <aside className="order-3 grid gap-6 lg:order-none lg:col-start-2 lg:row-start-2">
           <Panel className="p-6" aria-labelledby="history-title">
             <h2 id="history-title" className="eyebrow">
               History
@@ -123,20 +139,23 @@ export function RequestDetailView({
                 .map((e, i) => ({ e, i }))
                 .reverse()
                 .map(({ e, i }, k) => (
-                <li key={i} className="flex gap-3 text-[13.5px]">
-                  <span
-                    aria-hidden
-                    className={clsx("mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full", k === 0 ? "bg-accent" : "bg-line-strong")}
-                  />
-                  <div className="min-w-0">
-                    <p className="text-text">{historyLine(e, i)}</p>
-                    <p className="num mt-0.5 font-mono text-[11.5px] text-faint">
-                      {shortDate(e.at)}
-                      {e.actor_kind === "team" && e.actor_name ? ` · ${e.actor_name}` : ""}
-                    </p>
-                  </div>
-                </li>
-              ))}
+                  <li key={i} className="flex gap-3 text-[13.5px]">
+                    <span
+                      aria-hidden
+                      className={clsx(
+                        "mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full",
+                        k === 0 ? "bg-accent" : "bg-line-strong",
+                      )}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-text">{historyLine(r.events, i)}</p>
+                      <p className="num mt-0.5 font-mono text-[11.5px] text-faint">
+                        {shortDate(e.at)}
+                        {e.actor_kind === "team" && e.actor_name ? ` · ${e.actor_name}` : ""}
+                      </p>
+                    </div>
+                  </li>
+                ))}
             </ol>
           </Panel>
           {r.can_withdraw && (
@@ -161,11 +180,15 @@ export function RequestDetailView({
   );
 }
 
-function historyLine(e: RequestDetail["events"][number], index: number): string {
+function historyLine(events: RequestDetail["events"], index: number): string {
+  const e = events[index];
   if (e.actor_kind === "client") {
     if (index === 0) return "You sent the request";
     if (e.status === "withdrawn") return "You withdrew the request";
     return "You updated the setup";
+  }
+  if (index > 0 && events[index - 1].status === e.status) {
+    return e.actor_kind === "team" && e.actor_name ? `Message from ${e.actor_name}` : "Update from RamSpan";
   }
   return e.status_label;
 }
@@ -205,12 +228,12 @@ function LiveResults({ profile }: { profile: ProfileLive }) {
   return (
     <Panel aria-labelledby="results-title">
       <SectionHead
-          id="results-title"
-          icon={<SparkIcon size={16} />}
-          title="Live results"
-          sub={profile.title}
-          aside={<LiveRefresh />}
-        />
+        id="results-title"
+        icon={<SparkIcon size={16} />}
+        title="Live results"
+        sub={profile.title}
+        aside={<LiveRefresh />}
+      />
       <div className="grid gap-8 px-6 py-6 sm:px-7 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:items-center">
         <div>
           <p className="font-display text-[60px] leading-none text-accent-ink">{pct(profile.gain_pct)}</p>
@@ -249,29 +272,49 @@ function DeployPanel({ deploy, profile }: { deploy: DeploySteps; profile: Profil
   return (
     <Panel aria-labelledby="deploy-title" id="deploy">
       <SectionHead
-          id="deploy-title"
-          icon={<RocketIcon size={16} />}
-          title="Deploy the faster engine"
-          sub={
-            profile?.champion_version
-              ? `Champion v${profile.champion_version}, built on the engine image you run today.`
-              : "Built on the engine image you run today."
-          }
-        />
+        id="deploy-title"
+        icon={<RocketIcon size={16} />}
+        title="Deploy the faster engine"
+        sub={
+          profile?.champion_version
+            ? `Champion v${profile.champion_version}, built on the engine image you run today.`
+            : "Built on the engine image you run today."
+        }
+      />
       <ol className="space-y-7 px-6 py-6 sm:px-7">
-        <DeployStep n={1} title="Build the image" body={<>Starts from <code className="font-mono text-[12.5px] text-text">{deploy.base_image}</code> and applies the verified patch.</>}>
+        <DeployStep
+          n={1}
+          title="Build the image"
+          body={
+            <>
+              Starts from <code className="font-mono text-[12.5px] text-text">{deploy.base_image}</code> and applies the
+              verified patch.
+            </>
+          }
+        >
           <CodeBlock title="Dockerfile" code={deploy.dockerfile} />
         </DeployStep>
         <DeployStep n={2} title="Run it" body="Build once, then start the engine on each GPU host as you do today.">
           <CodeBlock title="Terminal" code={deploy.run_command} language="shell" />
         </DeployStep>
-        <DeployStep
-          n={3}
-          title="Engine arguments"
-          body="The tuned flags the champion was measured with. Keep them when you add your own."
-        >
-          <CodeBlock title="Arguments" code={args} />
-        </DeployStep>
+        <li className="pl-[40px] sm:pl-[44px]">
+          <details className="group rounded-[var(--radius-sm)] border border-line">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[14px] [&::-webkit-details-marker]:hidden">
+              <span>
+                <span className="font-medium text-text">Engine arguments on their own</span>
+                <span className="ml-2 text-muted">{deploy.engine_args.length} tuned flags</span>
+              </span>
+              <ChevronDown size={16} className="shrink-0 text-muted transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="border-t border-line px-4 py-4">
+              <p className="mb-3 text-[13.5px] leading-relaxed text-muted">
+                The flags the champion was measured with, already in the run command above. Keep them when you add your
+                own.
+              </p>
+              <CodeBlock title="Arguments" code={args} />
+            </div>
+          </details>
+        </li>
       </ol>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4 sm:px-7">
         <p className="flex items-start gap-2 text-[13.5px] leading-snug text-muted">
@@ -291,7 +334,7 @@ function DeployPanel({ deploy, profile }: { deploy: DeploySteps; profile: Profil
 
 function DeployStep({ n, title, body, children }: { n: number; title: string; body: ReactNode; children: ReactNode }) {
   return (
-    <li className="grid gap-3 sm:grid-cols-[28px_minmax(0,1fr)] sm:gap-4">
+    <li className="grid grid-cols-[28px_minmax(0,1fr)] gap-3 sm:gap-4">
       <span className="num flex h-7 w-7 items-center justify-center rounded-full border border-line-strong font-mono text-[12px] text-accent-ink">
         {n}
       </span>
@@ -308,11 +351,13 @@ function Messages({ messages }: { messages: RequestDetail["events"] }) {
   return (
     <Panel aria-labelledby="messages-title">
       <SectionHead
-          id="messages-title"
-          icon={<MessageIcon size={16} />}
-          title="Messages from the team"
-          aside={messages.length ? <span className="num font-mono text-[12px] text-faint">{messages.length}</span> : undefined}
-        />
+        id="messages-title"
+        icon={<MessageIcon size={16} />}
+        title="Messages from the team"
+        aside={
+          messages.length ? <span className="num font-mono text-[12px] text-faint">{messages.length}</span> : undefined
+        }
+      />
       {messages.length ? (
         <ol className="space-y-5 px-6 py-6 sm:px-7">
           {[...messages].reverse().map((m, i) => (
@@ -362,7 +407,12 @@ function SetupCard({ r, options }: { r: RequestDetail; options: Options | null }
   const o = options ?? undefined;
   const rows: [string, ReactNode][] = [
     ["GPUs", gpuText(s, o)],
-    ["Model", <span key="m" className="break-all font-mono text-[13.5px]">{s.model.name}</span>],
+    [
+      "Model",
+      <span key="m" className="break-all font-mono text-[13.5px]">
+        {s.model.name}
+      </span>,
+    ],
     ["Quantization", labelOf(o?.quantizations, s.model.quantization)],
     ["Longest context", s.model.context_tokens ? `${num(s.model.context_tokens)} tokens` : "Not set"],
     ["Engine", engineText(s, o)],
@@ -384,17 +434,17 @@ function SetupCard({ r, options }: { r: RequestDetail; options: Options | null }
   return (
     <Panel aria-labelledby="setup-title">
       <SectionHead
-          id="setup-title"
-          icon={<EditIcon size={15} />}
-          title="Your setup"
-          aside={
-            r.can_edit ? (
-              <Link href={`/portal/requests/${r.id}/edit`} className={btn({ variant: "secondary", size: "sm" })}>
-                <EditIcon size={14} /> Edit
-              </Link>
-            ) : undefined
-          }
-        />
+        id="setup-title"
+        icon={<EditIcon size={15} />}
+        title="Your setup"
+        aside={
+          r.can_edit ? (
+            <Link href={`/portal/requests/${r.id}/edit`} className={btn({ variant: "secondary", size: "sm" })}>
+              <EditIcon size={14} /> Edit
+            </Link>
+          ) : undefined
+        }
+      />
       <dl className="grid gap-x-8 px-6 py-3 sm:grid-cols-2 sm:px-7">
         {rows.map(([k, v]) => (
           <div key={k} className="min-w-0 border-b border-line py-3 last:border-0 sm:[&:nth-last-child(2)]:border-0">
@@ -480,7 +530,10 @@ function NextStep({ r, upcomingCall }: { r: RequestDetail; upcomingCall?: Bookin
             Call booked · {shortDate(upcomingCall.starts_at)}
           </Link>
         ) : n.cta ? (
-          <Link href={`/portal/calls/book?request=${r.id}`} className={btn({ variant: r.status === "improved" ? "primary" : "secondary" })}>
+          <Link
+            href={`/portal/calls/book?request=${r.id}`}
+            className={btn({ variant: r.status === "improved" ? "primary" : "secondary" })}
+          >
             <CalendarIcon size={16} />
             {n.cta}
           </Link>
