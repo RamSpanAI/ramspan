@@ -90,6 +90,12 @@ def accept_invite(
     return clients.accept_invite(ctx, token, body, client_ip(request), user_agent(request))
 
 
+@router.post("/password-help")
+def password_help(body: clients.PasswordHelpIn, request: Request, ctx: AppContext = Depends(get_ctx)) -> dict:
+    """Ask for a new sign-in link for a forgotten password: {ok}, whether or not the address has an account."""
+    return clients.password_help(ctx, body, client_ip(request))
+
+
 # --- profile requests ----------------------------------------------------------------------------------------
 
 
