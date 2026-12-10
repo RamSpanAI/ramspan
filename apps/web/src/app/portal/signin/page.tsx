@@ -11,9 +11,9 @@ export const metadata: Metadata = { title: "Sign in" };
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; email?: string; ended?: string }>;
+  searchParams: Promise<{ next?: string; email?: string; ended?: string; paused?: string }>;
 }) {
-  const { next, email, ended } = await searchParams;
+  const { next, email, ended, paused } = await searchParams;
   const safe = next?.startsWith("/portal") ? next : undefined;
   if (await currentAccount()) redirect(safe ?? "/portal");
   const profile = (await getOptions())?.open_profiles[0] ?? null;
@@ -35,11 +35,18 @@ export default async function SignInPage({
         title="Welcome back"
         lede="Sign in to follow your requests, results and calls."
       />
-      {ended && (
+      {paused ? (
+        <div className="mt-6">
+          <FormAlert tone="warn">
+            <strong className="font-semibold">This account is on hold.</strong> Get in touch with your RamSpan contact
+            to continue; your requests and calls are kept.
+          </FormAlert>
+        </div>
+      ) : ended ? (
         <div className="mt-6">
           <FormAlert tone="info">Your session has ended. Sign in again to pick up where you left off.</FormAlert>
         </div>
-      )}
+      ) : null}
       <div className="mt-8">
         <SignInForm next={safe} email={email} />
       </div>
