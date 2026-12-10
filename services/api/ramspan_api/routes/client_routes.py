@@ -3,9 +3,11 @@ x-ramspan-client-session and the client's own address in x-ramspan-client-ip."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from datetime import date
 
-from ..services import clients
+from fastapi import APIRouter, Depends, Query, Request
+
+from ..services import bookings, clients
 from ..services.context import AppContext
 from .deps import get_ctx
 
@@ -135,3 +137,50 @@ def withdraw_request(
     client: clients.Client = Depends(signed_in),
 ) -> dict:
     return clients.withdraw_request(ctx, client, request_id, body or clients.WithdrawIn())
+
+
+# --- calls ---------------------------------------------------------------------------------------------------
+
+
+@router.get("/booking")
+def booking(
+    start_day: date | None = Query(
+        None, alias="from", description="first UTC date, YYYY-MM-DD; today by default"
+    ),
+    days: int | None = Query(None, ge=1, le=bookings.MAX_DAYS, description="the whole horizon by default"),
+    ctx: AppContext = Depends(get_ctx),
+) -> dict:
+    """Open slots for a call, in UTC, with the calendar's settings."""
+    return bookings.slots(ctx, start_day, days)
+
+
+@router.get("/bookings")
+def list_bookings(ctx: AppContext = Depends(get_ctx), client: clients.Client = Depends(signed_in)) -> dict:
+    return bookings.list_bookings(ctx, client)
+
+
+@router.post("/bookings", status_code=201)
+def create_booking(
+    body: bookings.BookingIn, ctx: AppContext = Depends(get_ctx), client: clients.Client = Depends(signed_in)
+) -> dict:
+    return bookings.create_booking(ctx, client, body)
+
+
+@router.post("/bookings/{booking_id}/cancel")
+def cancel_booking(
+    booking_id: str,
+    body: bookings.CancelIn | None = None,
+    ctx: AppContext = Depends(get_ctx),
+    client: clients.Client = Depends(signed_in),
+) -> dict:
+    return bookings.cancel_booking(ctx, client, booking_id, body or bookings.CancelIn())
+
+
+@router.post("/bookings/{booking_id}/reschedule")
+def reschedule_booking(
+    booking_id: str,
+    body: bookings.RescheduleIn,
+    ctx: AppContext = Depends(get_ctx),
+    client: clients.Client = Depends(signed_in),
+) -> dict:
+    return bookings.reschedule_booking(ctx, client, booking_id, body)
