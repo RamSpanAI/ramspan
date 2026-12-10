@@ -127,7 +127,7 @@ export function PortalDashboard({
             {next ? (
               <UpcomingCall
                 call={next}
-                cancel={cancelCallAction.bind(null, next.id)}
+                cancel={cancelCallAction.bind(null, next.id, "/portal")}
                 changeable={isChangeable(next)}
                 requestTitle={next.request_id ? titleById.get(next.request_id) : null}
               />
@@ -172,10 +172,13 @@ function titleParts(title: string): ReactNode {
     <span key={i}>
       {p}
       {i < parts.length - 1 && (
-        <span aria-hidden className="ml-1.5 text-faint">
-          ·
-        </span>
-      )}{" "}
+        <>
+          <span aria-hidden className="mx-1.5 text-faint">
+            ·
+          </span>
+          <wbr />
+        </>
+      )}
     </span>
   ));
 }

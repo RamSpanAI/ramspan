@@ -62,6 +62,8 @@ const FLASH: Record<string, string> = {
   saved: "Changes saved.",
   booked: "Your call is booked.",
   moved: "Your call has a new time.",
+  withdrawn: "Request withdrawn. It's in your closed requests.",
+  cancelled: "Call cancelled. Book another whenever it suits you.",
   signed_out: "You're signed out. See you soon.",
 };
 
