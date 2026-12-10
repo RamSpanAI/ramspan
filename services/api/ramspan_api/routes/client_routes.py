@@ -175,28 +175,51 @@ def list_bookings(ctx: AppContext = Depends(get_ctx), client: clients.Client = D
     return bookings.list_bookings(ctx, client)
 
 
+def _emailed(
+    ctx: AppContext, background: BackgroundTasks, client: clients.Client, out: dict, change: str
+) -> dict:
+    """The answer with its ``email`` result: the call's invite goes to the client once the answer has left."""
+    moved_from = out.get("moved_from")
+    if change == "moved" and moved_from is None:
+        return out | {"email": {"status": "unchanged", "to": client.account.email}}
+    previous = datetime.fromisoformat(moved_from.replace("Z", "+00:00")) if moved_from else None
+    email = client_mail.call_changed(
+        ctx, background, client.id, client.account.email, out["booking"]["id"], change, previous
+    )
+    return out | {"email": email}
+
+
 @router.post("/bookings", status_code=201)
 def create_booking(
-    body: bookings.BookingIn, ctx: AppContext = Depends(get_ctx), client: clients.Client = Depends(signed_in)
+    body: bookings.BookingIn,
+    background: BackgroundTasks,
+    ctx: AppContext = Depends(get_ctx),
+    client: clients.Client = Depends(signed_in),
 ) -> dict:
-    return bookings.create_booking(ctx, client, body)
+    """Book an open slot: {booking, email}. ``email.status`` is ``sending`` when the invite is on its way."""
+    return _emailed(ctx, background, client, bookings.create_booking(ctx, client, body), "booked")
 
 
 @router.post("/bookings/{booking_id}/cancel")
 def cancel_booking(
     booking_id: str,
+    background: BackgroundTasks,
     body: bookings.CancelIn | None = None,
     ctx: AppContext = Depends(get_ctx),
     client: clients.Client = Depends(signed_in),
 ) -> dict:
-    return bookings.cancel_booking(ctx, client, booking_id, body or bookings.CancelIn())
+    out = bookings.cancel_booking(ctx, client, booking_id, body or bookings.CancelIn())
+    return _emailed(ctx, background, client, out, "cancelled")
 
 
 @router.post("/bookings/{booking_id}/reschedule")
 def reschedule_booking(
     booking_id: str,
     body: bookings.RescheduleIn,
+    background: BackgroundTasks,
     ctx: AppContext = Depends(get_ctx),
     client: clients.Client = Depends(signed_in),
 ) -> dict:
-    return bookings.reschedule_booking(ctx, client, booking_id, body)
+    """Move a call: {booking, moved_from, email}; ``moved_from`` is the earlier start when the time changed."""
+    out = bookings.reschedule_booking(ctx, client, booking_id, body)
+    return _emailed(ctx, background, client, out, "moved")

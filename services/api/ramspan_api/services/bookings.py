@@ -337,8 +337,10 @@ def cancel_booking(ctx: AppContext, client: Client, booking_id: str, body: Cance
 
 
 def reschedule_booking(ctx: AppContext, client: Client, booking_id: str, body: RescheduleIn) -> dict:
-    """Move a call to another open slot; it keeps its id, topic and link."""
+    """Move a call to another open slot; it keeps its id, topic and link. ``moved_from`` is the earlier start, when
+    the time changed."""
     at = now()
+    moved_from = None
     try:
         with tx(ctx.engine) as conn:
             advisory_lock(conn, CALENDAR_LOCK)
@@ -351,7 +353,11 @@ def reschedule_booking(ctx: AppContext, client: Client, booking_id: str, body: R
                     .where(bookings.c.id == b.id)
                     .values(starts_at=start, ends_at=end, updated_at=at)
                 )
+                moved_from = b.starts_at
     except IntegrityError as e:
         raise _taken() from e
     with tx(ctx.engine) as conn:
-        return {"booking": booking_view(_booking_row(conn, client, booking_id), at)}
+        out = {"booking": booking_view(_booking_row(conn, client, booking_id), at)}
+    if moved_from is not None:
+        out["moved_from"] = iso(moved_from)
+    return out
