@@ -67,6 +67,25 @@ the capacity of the tuned baseline (champion v0) and of the current champion in 
 profile's GPU, the gain between them, the champion's version and since when it holds the title, and how many
 submissions miners have sent.
 
+## Savings estimate
+
+**Savings** in the portal works out what the faster engine saves on your own GPUs. Choose your GPU, how many you run,
+the model and the engine, and optionally your own price per GPU-hour and the hours they serve each month (24/7 is
+730 hours).
+
+- When your GPU, model and engine are those of a live profile with a measured gain, the page shows that gain and
+  what it saves: serving the same traffic takes `1 ÷ (1 + gain)` of the GPU time, so the saving is
+  `GPUs × price × hours × (1 − 1 ÷ (1 + gain))` a month, and twelve times that a year. Without a price it shows
+  the GPU-hours saved. The page names the measured profile it is based on, with its tuned baseline and champion.
+- The gain is the profile's: requests per second on one GPU of the profile's type, within the profile's latency
+  limits and quality checks, with the profile's traffic. The estimate assumes your traffic is like it and your
+  fleet is sized to your traffic.
+- For any other setup the page offers to measure it: one click opens a new request with your GPUs, model and
+  engine filled in.
+
+Your inputs stay in your browser and in the page's address, so you can bookmark or share an estimate. A request
+with a measured result links to its estimate.
+
 ## Run the faster engine
 
 Once a request with a live profile is accepted, its page shows how to run the current champion on your GPUs:
