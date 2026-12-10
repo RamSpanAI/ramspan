@@ -199,8 +199,7 @@ export async function withdrawRequestAction(id: string, _: FormState, form: Form
   } catch (e) {
     return failed(e);
   }
-  refresh();
-  return { status: "ok", message: "Request withdrawn.", at: Date.now() };
+  redirect(`/portal/requests/${encodeURIComponent(id)}?flash=withdrawn`);
 }
 
 /* ── Calls ───────────────────────────────────────────────────────────────────────────────────────── */
@@ -234,7 +233,8 @@ export async function bookCallAction(input: {
   }
 }
 
-export async function cancelCallAction(id: string, _: FormState, form: FormData): Promise<FormState> {
+/** `from` is the portal page the client cancelled on; they land back there with a confirmation. */
+export async function cancelCallAction(id: string, from: string, _: FormState, form: FormData): Promise<FormState> {
   try {
     await clientApi("POST", `/bookings/${encodeURIComponent(id)}/cancel`, {
       body: { reason: text(form, "reason") || undefined },
@@ -242,6 +242,5 @@ export async function cancelCallAction(id: string, _: FormState, form: FormData)
   } catch (e) {
     return failed(e);
   }
-  refresh();
-  return { status: "ok", message: "Call cancelled.", at: Date.now() };
+  redirect(`${safeNext(from, "/portal/calls")}?flash=cancelled`);
 }

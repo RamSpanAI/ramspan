@@ -50,7 +50,7 @@ export default async function CallsPage() {
                 <Panel as="div" className="p-5 sm:p-6">
                   <UpcomingCall
                     call={b}
-                    cancel={cancelCallAction.bind(null, b.id)}
+                    cancel={cancelCallAction.bind(null, b.id, "/portal/calls")}
                     changeable={isChangeable(b)}
                     requestTitle={b.request_id ? titles.get(b.request_id) : null}
                     layout="row"

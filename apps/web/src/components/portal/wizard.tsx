@@ -583,16 +583,14 @@ function OptionCard({
         checked
           ? "border-accent bg-accent-quiet/50 shadow-[inset_0_0_0_1px_var(--accent)]"
           : invalid
-            ? "border-danger/60 hover:border-danger"
+            ? "border-danger/35 hover:border-danger/70"
             : "border-line-strong hover:border-text/35",
       )}
     >
       <input type={type} name={name} checked={checked} onChange={onChange} className="peer sr-only" />
       <span className="min-w-0 flex-1">
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="text-[14.5px] font-semibold text-text">{title}</span>
-          {meta && <span className="num shrink-0 font-mono text-[12px] text-muted">{meta}</span>}
-        </span>
+        <span className="block text-[14.5px] font-semibold leading-snug text-text">{title}</span>
+        {meta && <span className="num mt-0.5 block font-mono text-[12px] text-muted">{meta}</span>}
         {hint && <span className="mt-1 block text-[13px] leading-snug text-muted">{hint}</span>}
       </span>
       <span
