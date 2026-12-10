@@ -29,9 +29,15 @@ def test_verify_accepts_the_password_and_refuses_others():
     assert not verify_password("", stored)
 
 
-def test_an_account_without_a_password_or_with_a_malformed_hash_matches_nothing():
+def test_an_account_without_a_password_or_with_a_malformed_hash_refuses_every_password():
     for stored in (None, "", "scrypt$1$2$3", "bcrypt$16384$8$1$AAAA$AAAA", "scrypt$16384$8$1$!!$!!"):
         assert not verify_password("a long enough password", stored)
+
+
+def test_any_json_string_can_be_a_password():
+    odd = "\ud800 lone surrogate \x00 and more"
+    assert verify_password(odd, hash_password(odd))
+    assert not verify_password("\ud801 lone surrogate \x00 and more", hash_password(odd))
 
 
 def test_verify_reads_the_parameters_from_the_hash(monkeypatch):

@@ -75,7 +75,11 @@ _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s.]+(\.[^@\s.]+)+$")
 
 def _text(max_length: int, min_length: int = 0):
     return Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=min_length, max_length=max_length)
+        str,
+        # PostgreSQL text holds every character but NUL
+        StringConstraints(
+            strip_whitespace=True, min_length=min_length, max_length=max_length, pattern=r"^[^\x00]*$"
+        ),
     ]
 
 
@@ -123,7 +127,7 @@ class InviteAcceptIn(BaseModel):
 
 @dataclass(frozen=True)
 class Client:
-    """The signed-in client of one request."""
+    """The signed-in client behind one API call."""
 
     account: object  # the client_accounts row
     token_hash: str
@@ -168,6 +172,11 @@ def account_view(a) -> dict:
 # --- passwords -----------------------------------------------------------------------------------------------
 
 
+def _utf8(password: str) -> bytes:
+    """Any string the JSON body carries, lone surrogates included, has bytes to hash."""
+    return password.encode("utf-8", "surrogatepass")
+
+
 def _b64(b: bytes) -> str:
     return base64.b64encode(b).decode()
 
@@ -175,7 +184,7 @@ def _b64(b: bytes) -> str:
 def hash_password(password: str) -> str:
     """scrypt$N$r$p$salt$hash, salt and hash in base64."""
     salt = secrets.token_bytes(16)
-    dk = hashlib.scrypt(password.encode(), salt=salt, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P, dklen=SCRYPT_DKLEN)
+    dk = hashlib.scrypt(_utf8(password), salt=salt, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P, dklen=SCRYPT_DKLEN)
     return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${_b64(salt)}${_b64(dk)}"
 
 
@@ -188,7 +197,7 @@ def verify_password(password: str, stored: str | None) -> bool:
             raise ValueError(scheme)
         expected = base64.b64decode(want, validate=True)
         got = hashlib.scrypt(
-            password.encode(),
+            _utf8(password),
             salt=base64.b64decode(salt, validate=True),
             n=n_i,
             r=r_i,
@@ -206,9 +215,9 @@ _FILLER = hash_password(secrets.token_urlsafe(16))
 
 
 def _spend_like_a_check(password: str) -> None:
-    """An unknown email takes as long as a wrong password, so timing says nothing about which accounts exist."""
+    """An unknown email takes as long as a wrong password, so the timing keeps private which accounts exist."""
     salt = base64.b64decode(_FILLER.split("$")[4])
-    hashlib.scrypt(password.encode(), salt=salt, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P, dklen=SCRYPT_DKLEN)
+    hashlib.scrypt(_utf8(password), salt=salt, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P, dklen=SCRYPT_DKLEN)
 
 
 def password_problem(password: str, email: str) -> str | None:
