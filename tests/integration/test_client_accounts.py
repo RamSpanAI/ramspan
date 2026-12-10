@@ -1,5 +1,5 @@
 """Client accounts through the client door: sign-up, sign-in, sessions, the account's details and password,
-attempt limits, accounts on hold or closed, and invitation links."""
+attempt limits, accounts on hold or closed, invitation links, and help with a forgotten password."""
 
 from __future__ import annotations
 
@@ -7,7 +7,13 @@ from datetime import timedelta
 
 import pytest
 from ramspan_api.store.db import now, tx
-from ramspan_api.store.schema import client_accounts, client_auth_attempts, client_invites, client_sessions
+from ramspan_api.store.schema import (
+    client_accounts,
+    client_auth_attempts,
+    client_help_requests,
+    client_invites,
+    client_sessions,
+)
 from sqlalchemy import select, update
 
 from .client_helpers import PASSWORD, account_id, err, invitation, link_for, session, set_account, sign_up
@@ -296,6 +302,7 @@ def test_an_invitation_link_shows_who_it_is_for_and_sets_the_password(portal, po
         "email": "grace@example.com",
         "name": "Grace Hopper",
         "company": "Compilers Inc",
+        "has_password": False,
     }
     err(sign_in(portal, email="grace@example.com"), 401, "bad_credentials")  # no password yet
     err(portal.post(f"/v1/client/invites/{token}/accept", json={"password": "short"}), 422, "weak_password")
@@ -364,3 +371,69 @@ def test_unknown_links_count_towards_the_address_limit(portal):
         )
     r = portal.get("/v1/client/invites/guess-x", headers={"x-ramspan-client-ip": "198.51.100.20"})
     err(r, 429, "too_many_attempts")
+
+
+# --- a forgotten password ------------------------------------------------------------------------------------
+
+
+def help_for(portal, email, ip="203.0.113.40"):
+    return portal.post("/v1/client/password-help", json={"email": email}, headers={"x-ramspan-client-ip": ip})
+
+
+def help_rows(ctx):
+    with tx(ctx.engine) as conn:
+        return conn.execute(select(client_help_requests).order_by(client_help_requests.c.created_at)).all()
+
+
+def test_password_help_answers_alike_for_every_address(portal, portal_ctx):
+    sign_up(portal)
+    known = help_for(portal, " ADA@example.com ")
+    unknown = help_for(portal, "nobody@example.com")
+    assert known.status_code == unknown.status_code == 200
+    assert known.json() == unknown.json() == {"ok": True}
+    rows = help_rows(portal_ctx)
+    assert [(r.email, r.kind, r.handled_at) for r in rows] == [
+        ("ADA@example.com", "password", None),
+        ("nobody@example.com", "password", None),
+    ]
+    assert rows[0].account_id == account_id(portal_ctx, "ada@example.com") and rows[1].account_id is None
+
+
+def test_one_open_password_request_per_address(portal, portal_ctx):
+    sign_up(portal)
+    assert help_for(portal, "ada@example.com").status_code == 200
+    assert help_for(portal, "Ada@Example.com").status_code == 200
+    assert len(help_rows(portal_ctx)) == 1
+    with tx(portal_ctx.engine) as conn:
+        conn.execute(update(client_help_requests).values(handled_at=now(), handled_by="RamSpan"))
+    assert help_for(portal, "ada@example.com").status_code == 200
+    assert [r.handled_at is None for r in help_rows(portal_ctx)] == [False, True]
+
+
+def test_password_help_checks_the_address(portal):
+    err(help_for(portal, "not-an-email"), 422, "invalid_input")
+
+
+def test_password_requests_are_limited_per_email_and_per_address(portal):
+    for i in range(3):
+        assert help_for(portal, "ada@example.com", ip=f"203.0.113.{50 + i}").status_code == 200
+    body = err(help_for(portal, "ada@example.com", ip="203.0.113.60"), 429, "too_many_attempts")
+    assert body["retry_after_s"] > 0
+    for i in range(10):
+        assert help_for(portal, f"someone{i}@example.com", ip="198.51.100.30").status_code == 200
+    err(help_for(portal, "someone-else@example.com", ip="198.51.100.30"), 429, "too_many_attempts")
+
+
+def test_a_sign_in_link_sets_a_new_password_and_signs_out_everywhere(portal, portal_ctx):
+    first, body = sign_up(portal)
+    second = session(sign_in(portal).json()["session"]["token"])
+    token = link_for(portal_ctx, body["account"]["id"])
+    assert portal.get(f"/v1/client/invites/{token}").json()["has_password"] is True
+    new_password = "a fresh and longer phrase"
+    r = portal.post(f"/v1/client/invites/{token}/accept", json={"password": new_password})
+    assert r.status_code == 200, r.text
+    for old in (first, second):
+        err(portal.get("/v1/client/me", headers=old), 401, "signed_out")
+    assert portal.get("/v1/client/me", headers=session(r.json()["session"]["token"])).status_code == 200
+    err(sign_in(portal), 401, "bad_credentials")
+    assert sign_in(portal, password=new_password).status_code == 200
