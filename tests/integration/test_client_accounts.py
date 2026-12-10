@@ -390,7 +390,7 @@ def test_password_help_answers_alike_for_every_address(portal, portal_ctx):
     known = help_for(portal, " ADA@example.com ")
     unknown = help_for(portal, "nobody@example.com")
     assert known.status_code == unknown.status_code == 200
-    assert known.json() == unknown.json() == {"ok": True}
+    assert known.json() == unknown.json() == {"ok": True, "delivery": "team"}
     rows = help_rows(portal_ctx)
     assert [(r.email, r.kind, r.handled_at) for r in rows] == [
         ("ADA@example.com", "password", None),
