@@ -121,7 +121,7 @@ export function RequestDetailView({
 
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr]">
         <div className="order-2 grid min-w-0 gap-8 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          {r.profile && <LiveResults profile={r.profile} />}
+          {r.profile ? <LiveResults profile={r.profile} /> : !closed && <ResultsPending status={r.status} />}
           {r.deploy && <DeployPanel deploy={r.deploy} profile={r.profile} />}
           <Messages messages={messages} />
           <SetupCard r={r} options={options} />
@@ -252,6 +252,44 @@ function LiveResults({ profile }: { profile: ProfileLive }) {
       </dl>
       <p className="border-t border-line px-6 py-4 text-[13px] leading-relaxed text-muted sm:px-7">
         Capacity is measured on one {profile.hardware} with the profile&apos;s pinned model and engine.{" "}
+        <Link href="/docs/rules" className="link">
+          How results are measured
+        </Link>
+      </p>
+    </Panel>
+  );
+}
+
+const PENDING: Record<string, string> = {
+  submitted:
+    "Your GPU, model and engine differ from the profiles live today, so results start once a profile pins this setup. The team reviews it first.",
+  in_review:
+    "We're reviewing your setup. Once a profile pins your GPU, model and engine, miners compete on it and the results appear here.",
+  accepted:
+    "We're preparing a profile for your setup and measuring its tuned baseline. Results appear here as soon as miners compete on it.",
+};
+
+/** In place of live results while no profile pins the setup yet: what happens, so the page reads complete. */
+function ResultsPending({ status }: { status: string }) {
+  const body =
+    PENDING[status] ?? "Results appear here as soon as the first champion on your profile is measured.";
+  return (
+    <Panel aria-labelledby="results-title">
+      <SectionHead
+        id="results-title"
+        icon={<SparkIcon size={16} />}
+        title="Live results"
+        sub="For a profile that pins your exact setup"
+      />
+      <div className="flex items-start gap-4 px-6 py-6 sm:px-7">
+        <div className="grid shrink-0 gap-1.5 pt-1" aria-hidden>
+          <span className="block h-2 w-24 rounded-full bg-surface-3" />
+          <span className="block h-2 w-16 rounded-full bg-surface-3" />
+        </div>
+        <p className="max-w-[560px] text-[14.5px] leading-relaxed text-muted">{body}</p>
+      </div>
+      <p className="border-t border-line px-6 py-4 text-[13px] leading-relaxed text-muted sm:px-7">
+        Capacity is always measured on the profile&apos;s pinned GPU, model and engine.{" "}
         <Link href="/docs/rules" className="link">
           How results are measured
         </Link>
