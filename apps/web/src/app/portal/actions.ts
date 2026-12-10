@@ -301,12 +301,14 @@ export async function bookCallAction(input: {
 
 /** `from` is the portal page the client cancelled on; they land back there with a confirmation. */
 export async function cancelCallAction(id: string, from: string, _: FormState, form: FormData): Promise<FormState> {
+  let emailed = false;
   try {
-    await clientApi("POST", `/bookings/${encodeURIComponent(id)}/cancel`, {
+    const out = await clientApi<{ email?: CallEmail }>("POST", `/bookings/${encodeURIComponent(id)}/cancel`, {
       body: { reason: text(form, "reason") || undefined },
     });
+    emailed = out.email?.status === "sending";
   } catch (e) {
     return await failed(e, undefined, safeNext(from, "/portal/calls"));
   }
-  redirect(`${safeNext(from, "/portal/calls")}?flash=cancelled`);
+  redirect(`${safeNext(from, "/portal/calls")}?flash=${emailed ? "cancelled_emailed" : "cancelled"}`);
 }

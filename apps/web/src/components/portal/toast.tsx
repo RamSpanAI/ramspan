@@ -64,6 +64,7 @@ const FLASH: Record<string, string> = {
   moved: "Your call has a new time.",
   withdrawn: "Request withdrawn. It's in your closed requests.",
   cancelled: "Call cancelled. Book another whenever it suits you.",
+  cancelled_emailed: "Call cancelled. We're emailing you the update, so it leaves your calendar too.",
   signed_out: "You're signed out. See you soon.",
   password: "Your new password is set. Other browsers signed in to your account are signed out.",
 };
