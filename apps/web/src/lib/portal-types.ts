@@ -130,7 +130,15 @@ export type Options = {
   workloads: (Option & { hint: string })[];
   priorities: (Option & { hint: string })[];
   open_profiles: ProfileLive[];
+  /** On when the portal's emails are on: a forgotten password arrives as a link within a minute. */
+  email?: { on: boolean };
 };
+
+/** How a forgotten-password request is answered: a link by email, or by the team. The same for every address. */
+export type HelpDelivery = "email" | "team";
+
+/** The email that follows a booking, move or cancel: on its way, email off, past today's email limit, or no change. */
+export type CallEmail = { status: "sending" | "off" | "held" | "unchanged"; to: string };
 
 /* ── Status ─────────────────────────────────────────────────────────────────────────────────────── */
 

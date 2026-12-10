@@ -6,7 +6,9 @@ import {
   passwordProblem,
   type Account,
   type Booking,
+  type CallEmail,
   type FormState,
+  type HelpDelivery,
   type RequestDetail,
   type Session,
   type Setup,
@@ -139,8 +141,13 @@ export async function signOutAction(): Promise<void> {
 export async function passwordHelpAction(_: FormState, form: FormData): Promise<FormState> {
   const email = text(form, "email");
   if (!EMAIL_RE.test(email)) return invalid({ email: "Enter the email you signed up with." });
+  let delivery: HelpDelivery = "team";
   try {
-    await clientApi("POST", "/password-help", { session: false, body: { email } });
+    const out = await clientApi<{ ok: boolean; delivery?: HelpDelivery }>("POST", "/password-help", {
+      session: false,
+      body: { email },
+    });
+    delivery = out.delivery === "email" ? "email" : "team";
   } catch (e) {
     if (e instanceof PortalError && e.code === "too_many_attempts") {
       const wait = e.retryAfter ? `Try again in ${minutes(e.retryAfter)}.` : e.message;
@@ -153,7 +160,7 @@ export async function passwordHelpAction(_: FormState, form: FormData): Promise<
     }
     return await failed(e);
   }
-  return { status: "ok", data: { email }, at: Date.now() };
+  return { status: "ok", data: { email, delivery }, at: Date.now() };
 }
 
 export async function acceptInviteAction(token: string, _: FormState, form: FormData): Promise<FormState> {

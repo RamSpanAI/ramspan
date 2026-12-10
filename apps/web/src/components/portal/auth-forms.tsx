@@ -2,7 +2,7 @@
 
 import { acceptInviteAction, passwordHelpAction, signInAction, signUpAction } from "@/app/portal/actions";
 import { FormAlert, PasswordField, SubmitButton, TextField, useFocusFirstError } from "@/components/portal/form";
-import { ArrowRight, CheckIcon } from "@/components/portal/icons";
+import { ArrowRight, CheckIcon, MailIcon } from "@/components/portal/icons";
 import { EMAIL_RE, IDLE, passwordProblem, type FormState } from "@/lib/portal-types";
 import Link from "next/link";
 import { useActionState, useRef, useState, type FormEvent } from "react";
@@ -280,8 +280,9 @@ export function InviteForm({ token, email, reset = false }: { token: string; ema
   );
 }
 
-/** Forgotten password: the email goes to the RamSpan team, who send a new sign-in link to it. */
-export function ForgotForm({ email: initialEmail = "" }: { email?: string }) {
+/** Forgotten password: with email on, a reset link arrives within a minute; otherwise the RamSpan team sends a new
+ *  sign-in link. The answer reads the same for every address. */
+export function ForgotForm({ email: initialEmail = "", emailOn = false }: { email?: string; emailOn?: boolean }) {
   const [state, action] = useActionState(passwordHelpAction, IDLE);
   const form = useRef<HTMLFormElement>(null);
   useFocusFirstError(state, form);
@@ -289,21 +290,46 @@ export function ForgotForm({ email: initialEmail = "" }: { email?: string }) {
   const errs = useErrors(state);
   if (state.status === "ok") {
     const sent = String(state.data?.email ?? email);
+    const byEmail = state.data?.delivery === "email";
+    const address = <span className="font-medium text-text [overflow-wrap:anywhere]">{sent}</span>;
     return (
       <div className="space-y-6" role="status" aria-live="polite">
         <div className="flex items-start gap-3.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
-          <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ok-quiet text-ok">
-            <CheckIcon size={17} />
+          <span
+            className={
+              byEmail
+                ? "mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-quiet text-accent-ink"
+                : "mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ok-quiet text-ok"
+            }
+          >
+            {byEmail ? <MailIcon size={17} /> : <CheckIcon size={17} />}
           </span>
           <div className="min-w-0">
-            <p className="text-[15.5px] font-semibold text-text">Your request is with the team</p>
-            <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted">
-              The RamSpan team will send a new sign-in link to{" "}
-              <span className="font-medium text-text [overflow-wrap:anywhere]">{sent}</span>, usually within one working day. The
-              link lets you choose a new password.
-            </p>
+            {byEmail ? (
+              <>
+                <p className="text-[15.5px] font-semibold text-text">Check your inbox</p>
+                <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted">
+                  If an account uses {address}, a link to choose a new password is on its way. It works once, for the
+                  next 60 minutes.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-[15.5px] font-semibold text-text">Your request is with the team</p>
+                <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted">
+                  The RamSpan team will send a new sign-in link to {address}, usually within one working day. The link
+                  lets you choose a new password.
+                </p>
+              </>
+            )}
           </div>
         </div>
+        {byEmail && (
+          <p className="text-[13.5px] leading-relaxed text-muted">
+            Nothing after a few minutes? Check your spam folder. If the email can&apos;t reach you, the RamSpan team
+            sends you a link instead, usually within one working day.
+          </p>
+        )}
         <p className="text-[14px] leading-relaxed text-muted">
           Remembered it after all?{" "}
           <Link href={`/portal/signin?email=${encodeURIComponent(sent)}`} className="link font-medium">
@@ -352,7 +378,7 @@ export function ForgotForm({ email: initialEmail = "" }: { email?: string }) {
       />
       <div className="pt-2">
         <SubmitButton block pending="Sending…">
-          Ask for a new sign-in link <ArrowRight size={17} />
+          {emailOn ? "Email me a link" : "Ask for a new sign-in link"} <ArrowRight size={17} />
         </SubmitButton>
       </div>
       <p className="text-center text-[14px] text-muted">
