@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from ramspan_api.services import bookings as bookings_svc
 from ramspan_api.store.db import new_id, now, tx
 from ramspan_api.store.schema import booking_blocks, bookings
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from .client_helpers import CLIENT, MEETING_LINK, SETUP, account_id, err, open_calendar, sign_up
@@ -94,6 +95,18 @@ def test_from_and_days_choose_the_dates(portal):
 @pytest.mark.parametrize("params", [{"days": 0}, {"days": 61}, {"from": "2026-13-01"}, {"days": "two"}])
 def test_the_range_is_checked(portal, params):
     err(portal.get("/v1/client/booking", params=params), 422, "invalid_input")
+
+
+@pytest.mark.parametrize("day", ["0001-01-01", "9999-12-31"])
+def test_far_dates_have_no_slots(portal, day):
+    assert open_starts(portal, **{"from": day, "days": 60}) == []
+
+
+@pytest.mark.parametrize("starts_at", ["9999-12-31T23:30:00Z", "0001-01-01T00:00:00+01:00"])
+def test_far_times_are_refused(portal, starts_at):
+    headers, _ = sign_up(portal)
+    r = book(portal, headers, starts_at)
+    assert r.status_code in (409, 422) and r.json()["error"]["code"] in ("slot_unavailable", "invalid_input")
 
 
 def test_busy_time_closes_its_slots(portal, portal_ctx):
@@ -261,6 +274,57 @@ def test_the_calendar_index_refuses_a_second_call_in_a_slot(portal, portal_ctx, 
     monkeypatch.setattr(bookings_svc, "busy_between", lambda *a, **k: [])
     body = err(book(portal, grace, slot), 409, "slot_unavailable")
     assert "a moment ago" in body["message"]
+
+
+def test_a_call_of_any_start_and_length_closes_the_slots_it_overlaps(portal, portal_ctx):
+    """Calls placed for a client may start at any minute and last any time; every slot they touch is taken."""
+    ada, _ = sign_up(portal)
+    sign_up(portal, email="grace@example.com")
+    starts = open_starts(portal)
+    odd = parse(starts[4]) + timedelta(minutes=10)
+    bid = new_id("bk")
+    with tx(portal_ctx.engine) as conn:
+        conn.execute(
+            bookings.insert().values(
+                id=bid,
+                account_id=account_id(portal_ctx, "grace@example.com"),
+                starts_at=odd,
+                ends_at=odd + timedelta(minutes=45),
+                status="booked",
+            )
+        )
+    covered = starts[4:6]  # 10 minutes into one slot, to 25 minutes into the next
+    assert not set(covered) & set(open_starts(portal)) and starts[3] in open_starts(portal)
+    for slot in covered:
+        err(book(portal, ada, slot), 409, "slot_unavailable")
+    b = booked(portal, ada, starts[3])
+    err(
+        portal.post(f"/v1/client/bookings/{b['id']}/reschedule", json={"starts_at": starts[5]}, headers=ada),
+        409,
+        "slot_unavailable",
+    )
+
+
+def test_booking_waits_for_the_shared_calendar_lock(portal, portal_ctx):
+    """Every writer to the calendar holds one advisory lock while it checks and writes; a booking waits for it."""
+    headers, _ = sign_up(portal)
+    slot = open_starts(portal)[0]
+    done = threading.Event()
+    result: list = []
+
+    def click():
+        result.append(book(portal, headers, slot))
+        done.set()
+
+    with portal_ctx.engine.connect() as conn:
+        tx_ = conn.begin()
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('ramspan_booking_calendar'))"))
+        t = threading.Thread(target=click)
+        t.start()
+        assert not done.wait(1.0)  # held back by the lock
+        tx_.commit()
+    t.join(10)
+    assert result and result[0].status_code == 201, result[0].text
 
 
 def test_the_index_holds_one_booked_call_per_start(portal, portal_ctx):
