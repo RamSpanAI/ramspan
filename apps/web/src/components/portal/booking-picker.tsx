@@ -542,15 +542,10 @@ function Booked({
         </p>
         {booking.topic && <p className="relative mx-auto mt-4 max-w-md text-[14.5px] text-muted">“{booking.topic}”</p>}
         {sending && email && (
-          <p
-            data-emailed
-            className="relative mx-auto mt-6 flex max-w-md items-start justify-center gap-2 text-[14px] leading-snug text-text"
-          >
-            <MailIcon size={17} className="mt-px shrink-0 text-accent-ink" />
-            <span>
-              {moved ? "An updated invite is on its way to " : "We're emailing the calendar invite to "}
-              <span className="font-medium [overflow-wrap:anywhere]">{email.to}</span>.
-            </span>
+          <p data-emailed className="relative mx-auto mt-6 max-w-md text-balance text-[14px] leading-snug text-text">
+            <MailIcon size={17} className="mr-1.5 inline-block -translate-y-px align-middle text-accent-ink" />
+            {moved ? "An updated invite is on its way to " : "We're emailing the calendar invite to "}
+            <span className="font-medium [overflow-wrap:anywhere]">{email.to}</span>.
           </p>
         )}
         {moved && (
