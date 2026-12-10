@@ -299,7 +299,7 @@ export function ForgotForm({ email: initialEmail = "" }: { email?: string }) {
             <p className="text-[15.5px] font-semibold text-text">Your request is with the team</p>
             <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted">
               The RamSpan team will send a new sign-in link to{" "}
-              <span className="break-all font-medium text-text">{sent}</span>, usually within one working day. The
+              <span className="font-medium text-text [overflow-wrap:anywhere]">{sent}</span>, usually within one working day. The
               link lets you choose a new password.
             </p>
           </div>
