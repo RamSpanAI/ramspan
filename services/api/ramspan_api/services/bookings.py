@@ -152,7 +152,8 @@ def _blank_to_none(v):
 
 def _optional_text(max_length: int):
     return Annotated[
-        Annotated[str, StringConstraints(strip_whitespace=True, max_length=max_length)] | None,
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=max_length, pattern=r"^[^\x00]*$")]
+        | None,
         BeforeValidator(_blank_to_none),
     ]
 
