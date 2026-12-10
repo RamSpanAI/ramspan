@@ -429,7 +429,7 @@ function Progress({ step, visited, onGo }: { step: number; visited: number; onGo
           const current = n === step;
           const reachable = n <= visited && !current;
           return (
-            <li key={name} className="flex min-w-0 flex-1 items-center gap-2 last:flex-none">
+            <li key={name} className="flex min-w-0 flex-auto items-center gap-2 last:flex-none">
               <button
                 type="button"
                 disabled={!reachable}
