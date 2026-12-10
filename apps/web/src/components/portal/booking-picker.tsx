@@ -4,9 +4,9 @@ import { bookCallAction } from "@/app/portal/actions";
 import { btn } from "@/components/portal/button";
 import { Field, FormAlert, inputClass, Spinner, TextArea } from "@/components/portal/form";
 import { AddToCalendar, CalendarNote } from "@/components/portal/add-to-calendar";
-import { ArrowRight, CalendarIcon, CheckIcon, ClockIcon, GlobeIcon, VideoIcon } from "@/components/portal/icons";
+import { ArrowRight, CalendarIcon, CheckIcon, ClockIcon, GlobeIcon, MailIcon, VideoIcon } from "@/components/portal/icons";
 import { CallWhen, clock, dayLong, dayShort, fmt, useTimeZone, zoneCity, zoneShort } from "@/components/portal/time";
-import { isChangeable, type Booking, type BookingSettings, type Slot } from "@/lib/portal-types";
+import { isChangeable, type Booking, type BookingSettings, type CallEmail, type Slot } from "@/lib/portal-types";
 import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -46,6 +46,7 @@ export function BookingPicker({
   const [requestId, setRequestId] = useState(initialRequest ?? "");
   const [error, setError] = useState<string | null>(null);
   const [booked, setBooked] = useState<Booking | null>(null);
+  const [emailed, setEmailed] = useState<CallEmail | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
   const [taken, setTaken] = useState<string[]>([]);
@@ -107,6 +108,7 @@ export function BookingPicker({
       });
       if (out.ok) {
         setBooked(out.booking);
+        setEmailed(out.email ?? null);
         router.refresh();
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else if (out.code === "slot_unavailable") {
@@ -125,6 +127,7 @@ export function BookingPicker({
     return (
       <Booked
         booking={booked}
+        email={emailed}
         moved={Boolean(reschedule)}
         requestTitle={booked.request_id ? requestTitles[booked.request_id] : null}
       />
@@ -500,8 +503,19 @@ function YourCalls({
   );
 }
 
-function Booked({ booking, moved, requestTitle }: { booking: Booking; moved: boolean; requestTitle?: string | null }) {
+function Booked({
+  booking,
+  email,
+  moved,
+  requestTitle,
+}: {
+  booking: Booking;
+  email?: CallEmail | null;
+  moved: boolean;
+  requestTitle?: string | null;
+}) {
   const tz = useTimeZone();
+  const sending = email?.status === "sending";
   return (
     <div
       data-booked
@@ -527,12 +541,26 @@ function Booked({ booking, moved, requestTitle }: { booking: Booking; moved: boo
           {zoneShort(tz, booking.starts_at)})
         </p>
         {booking.topic && <p className="relative mx-auto mt-4 max-w-md text-[14.5px] text-muted">“{booking.topic}”</p>}
+        {sending && email && (
+          <p
+            data-emailed
+            className="relative mx-auto mt-6 flex max-w-md items-start justify-center gap-2 text-[14px] leading-snug text-text"
+          >
+            <MailIcon size={17} className="mt-px shrink-0 text-accent-ink" />
+            <span>
+              {moved ? "An updated invite is on its way to " : "We're emailing the calendar invite to "}
+              <span className="font-medium [overflow-wrap:anywhere]">{email.to}</span>.
+            </span>
+          </p>
+        )}
         {moved && (
-          <CalendarNote className="relative mx-auto mt-6 max-w-md text-left">
-            Already in your calendar? Add the call again so it shows the new time.
+          <CalendarNote className={clsx("relative mx-auto max-w-md text-left", sending ? "mt-4" : "mt-6")}>
+            {sending
+              ? "Added the call yourself? Add it again so it shows the new time. The emailed invite updates on its own."
+              : "Already in your calendar? Add the call again so it shows the new time."}
           </CalendarNote>
         )}
-        <div className={clsx("relative flex flex-wrap justify-center gap-3", moved ? "mt-5" : "mt-8")}>
+        <div className={clsx("relative flex flex-wrap justify-center gap-3", moved || sending ? "mt-5" : "mt-8")}>
           <AddToCalendar call={booking} requestTitle={requestTitle} size="lg" variant="primary" align="center" />
           <Link href="/portal/calls" className={btn({ variant: "secondary", size: "lg" })}>
             View your calls
