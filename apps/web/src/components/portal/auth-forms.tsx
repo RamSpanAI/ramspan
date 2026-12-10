@@ -246,7 +246,7 @@ export function InviteForm({ token, email }: { token: string; email: string }) {
       className="space-y-5"
     >
       <input type="hidden" name="email" value={email} />
-      {/* lets password managers save the pair under the right account */}
+      {/* lets the browser save the password under the right account */}
       <input type="email" name="username" value={email} autoComplete="username" readOnly hidden />
       <FormAlert state={state} />
       <PasswordField
