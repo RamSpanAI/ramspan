@@ -346,12 +346,12 @@ function Wizard({
         </div>
       )}
 
-      {filled && step <= 4 && !match && (
+      {filled && step <= 4 && !(match && step >= 2) && (
         <div className="mt-6 flex items-start gap-3 rounded-[var(--radius-sm)] border border-line bg-surface-2/70 px-4 py-3 text-[14px]">
           <CheckIcon size={16} className="mt-0.5 shrink-0 text-ok" />
           <span className="text-muted">
-            Your GPUs, model and engine are filled in from your savings estimate. Add your traffic and goals, and
-            we&apos;ll measure this setup.
+            Your GPUs, model and engine are filled in from your savings estimate.
+            {match ? "" : " Add your traffic and goals, and we'll measure this setup."}
           </span>
         </div>
       )}
