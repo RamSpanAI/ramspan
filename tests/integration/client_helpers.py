@@ -17,6 +17,7 @@ from ramspan_api.store.schema import (
     champions,
     client_accounts,
     client_auth_attempts,
+    client_help_requests,
     client_invites,
     profile_request_events,
     profile_requests,
@@ -49,6 +50,7 @@ def fresh(ctx) -> None:
     """Every client, request, call and attempt gone; the calendar open every day, all day, in UTC."""
     with tx(ctx.engine) as conn:
         conn.execute(delete(client_accounts))
+        conn.execute(delete(client_help_requests))
         conn.execute(delete(client_auth_attempts))
         conn.execute(delete(booking_blocks))
     open_calendar(ctx)
