@@ -141,7 +141,8 @@ def test_book_a_call(portal, portal_ctx):
     slot = open_starts(portal)[5]
     b = booked(portal, headers, slot, topic="  Our traffic and latency targets ", request_id=req["id"])
     assert b["id"].startswith("bk_")
-    assert b | {"id": None, "created_at": None} == {
+    assert b["updated_at"] == b["created_at"]
+    assert b | {"id": None, "created_at": None, "updated_at": None} == {
         "id": None,
         "starts_at": slot,
         "ends_at": (parse(slot) + timedelta(minutes=30)).isoformat().replace("+00:00", "Z"),
@@ -151,6 +152,7 @@ def test_book_a_call(portal, portal_ctx):
         "meeting_link": MEETING_LINK,
         "host_name": None,
         "created_at": None,
+        "updated_at": None,
         "client_timezone": "Europe/Berlin",
         "cancelled_by": None,
         "can_change": True,
@@ -390,6 +392,9 @@ def test_reschedule(portal):
         "Intro",
         "booked",
     )
+    # calendar files count changes from updated_at, so a moved call replaces the earlier entry
+    assert parse(moved["updated_at"]) > parse(b["updated_at"])
+    assert moved["created_at"] == b["created_at"]
     now_open = open_starts(portal)
     assert starts[0] in now_open and starts[4] not in now_open
 

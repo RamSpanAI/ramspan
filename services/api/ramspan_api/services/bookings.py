@@ -218,6 +218,7 @@ def booking_view(b, at: datetime) -> dict:
         "meeting_link": b.meeting_link or None,
         "host_name": b.host_name or None,
         "created_at": iso(b.created_at),
+        "updated_at": iso(b.updated_at),
         "client_timezone": b.client_timezone,
         "cancelled_by": b.cancelled_by,
         "can_change": can_change(b, at),
