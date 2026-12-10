@@ -19,26 +19,10 @@ import type { Booking, BookingSettings, Slot } from "@/lib/portal-types";
 import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { ZonePicker } from "./zone-picker";
 
 const dayKey = (iso: string, tz: string) => fmt(iso, tz, { year: "numeric", month: "2-digit", day: "2-digit" });
-
-const noop = () => () => {};
-
-/** Every IANA zone the browser knows. The server and the browser can ship different lists, so the full list
- *  appears only after hydration. */
-function allZones(current: string, mounted: boolean): string[] {
-  if (!mounted) return [current];
-  let zones: string[] = [];
-  try {
-    zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
-  } catch {
-    zones = [];
-  }
-  if (!zones.includes("UTC")) zones = ["UTC", ...zones];
-  if (!zones.includes(current)) zones = [current, ...zones];
-  return zones;
-}
 
 export function BookingPicker({
   slots,
@@ -56,11 +40,6 @@ export function BookingPicker({
   upcomingCount: number;
 }) {
   const detected = useTimeZone();
-  const mounted = useSyncExternalStore(
-    noop,
-    () => true,
-    () => false,
-  );
   const [chosenTz, setTz] = useState<string | null>(null);
   const tz = chosenTz ?? detected;
   const [day, setDay] = useState<string | null>(null);
@@ -169,21 +148,7 @@ export function BookingPicker({
           <h2 id="pick-title" className="text-[16px] font-semibold text-text">
             Pick a day and time
           </h2>
-          <label className="flex min-w-0 items-center gap-2 text-[13px] text-muted">
-            <GlobeIcon size={15} className="shrink-0" />
-            <span className="sr-only">Time zone</span>
-            <select
-              value={tz}
-              onChange={(e) => setTz(e.target.value)}
-              className="h-9 min-w-0 max-w-[220px] cursor-pointer truncate rounded-[8px] border border-line-strong bg-surface px-2.5 text-[13px] text-text hover:border-text/35"
-            >
-              {allZones(tz, mounted).map((z) => (
-                <option key={z} value={z}>
-                  {z === detected ? `${zoneCity(z)} (your time zone)` : z.replace(/_/g, " ")}
-                </option>
-              ))}
-            </select>
-          </label>
+          <ZonePicker value={tz} onChange={setTz} detected={detected} align="end" className="w-full sm:w-[250px]" />
         </div>
 
         <div className="border-b border-line px-5 py-5 sm:px-6">
