@@ -133,29 +133,42 @@ export function AddToCalendar({
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const event = useMemo(() => clientCallEvent(call, requestTitle), [call, requestTitle]);
+  const upwards = useRef(false);
 
-  const position = useCallback(() => {
-    const b = button.current;
-    if (!b) return;
-    const r = b.getBoundingClientRect();
-    const vw = document.documentElement.clientWidth;
-    const vh = window.innerHeight;
-    const width = Math.min(316, vw - 24);
-    const wanted = align === "end" ? r.right - width : align === "center" ? r.left + r.width / 2 - width / 2 : r.left;
-    const left = Math.max(12, Math.min(wanted, vw - width - 12));
-    const height = menu.current?.offsetHeight ?? 260;
-    const up = r.bottom + 8 + height > vh - 12 && r.top - 8 - height > 12;
-    setPlace({ top: up ? r.top - 8 - height : r.bottom + 8, left, width, up });
-  }, [align]);
+  /** Places the menu under the button. `opening`: when it does not fit below, the page scrolls up to make room,
+   *  so the menu never covers what the client is looking at; only at the very end of a page does it open upwards. */
+  const position = useCallback(
+    (opening = false) => {
+      const b = button.current;
+      if (!b) return;
+      let r = b.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      const vh = window.innerHeight;
+      const width = Math.min(316, vw - 24);
+      const wanted = align === "end" ? r.right - width : align === "center" ? r.left + r.width / 2 - width / 2 : r.left;
+      const left = Math.max(12, Math.min(wanted, vw - width - 12));
+      const height = menu.current?.offsetHeight ?? 260;
+      if (opening) {
+        const short = r.bottom + 8 + height + 12 - vh;
+        const room = document.documentElement.scrollHeight - window.scrollY - vh;
+        upwards.current = false;
+        if (short > 0 && room >= short) {
+          window.scrollBy({ top: short, behavior: "instant" });
+          r = b.getBoundingClientRect();
+        } else if (short > 0) upwards.current = r.top - 8 - height > 12;
+      }
+      const up = upwards.current;
+      setPlace({ top: up ? r.top - 8 - height : r.bottom + 8, left, width, up });
+    },
+    [align],
+  );
 
   useLayoutEffect(() => {
     if (!open) return;
-    position();
-    // once the menu has its real height, place it again (it may need to open upwards), then focus the first choice
-    const raf = requestAnimationFrame(() => {
-      position();
-      menu.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true });
-    });
+    position(true);
+    const raf = requestAnimationFrame(() =>
+      menu.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true }),
+    );
     return () => cancelAnimationFrame(raf);
   }, [open, position]);
 
@@ -166,12 +179,13 @@ export function AddToCalendar({
       if (!menu.current?.contains(t) && !button.current?.contains(t)) setOpen(false);
     };
     document.addEventListener("pointerdown", onDown);
-    window.addEventListener("resize", position);
-    window.addEventListener("scroll", position, true);
+    const follow = () => position();
+    window.addEventListener("resize", follow);
+    window.addEventListener("scroll", follow, true);
     return () => {
       document.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("resize", position);
-      window.removeEventListener("scroll", position, true);
+      window.removeEventListener("resize", follow);
+      window.removeEventListener("scroll", follow, true);
     };
   }, [open, position]);
 
@@ -264,7 +278,7 @@ export function AddToCalendar({
               onChoose={chosen}
               icon={<CalendarIcon size={17} />}
               label="Outlook.com"
-              hint="Outlook on the web, filled in the same way."
+              hint="Outlook on the web, filled in."
             />
             <div role="separator" className="mx-2 my-1.5 h-px bg-line" />
             <MenuLink
