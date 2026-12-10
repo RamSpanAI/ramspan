@@ -4,6 +4,7 @@ import { btn } from "@/components/portal/button";
 import { CodeBlock, CopyButton } from "@/components/portal/code-block";
 import { ConfirmDialog } from "@/components/portal/dialog";
 import {
+  ArrowRight,
   CalendarIcon,
   ChevronDown,
   EditIcon,
@@ -18,6 +19,7 @@ import { LiveRefresh } from "@/components/portal/live-refresh";
 import { BackLink, Panel, PortalPage } from "@/components/portal/page";
 import { MatchBadge, RequestStatusPill, Stepper } from "@/components/portal/status";
 import { Avatar } from "@/components/portal/account-menu";
+import { estimateHref, measuredGain } from "@/lib/estimate";
 import {
   engineText,
   gpuText,
@@ -121,7 +123,14 @@ export function RequestDetailView({
 
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr]">
         <div className="order-2 grid min-w-0 gap-8 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          {r.profile ? <LiveResults profile={r.profile} /> : !closed && <ResultsPending status={r.status} />}
+          {r.profile ? (
+            <LiveResults
+              profile={r.profile}
+              estimate={measuredGain(r.profile) !== null ? estimateHref(r.setup, r.id) : null}
+            />
+          ) : (
+            !closed && <ResultsPending status={r.status} />
+          )}
           {r.deploy && <DeployPanel deploy={r.deploy} profile={r.profile} />}
           <Messages messages={messages} />
           <SetupCard r={r} options={options} />
@@ -226,7 +235,7 @@ function SectionHead({
   );
 }
 
-function LiveResults({ profile }: { profile: ProfileLive }) {
+function LiveResults({ profile, estimate }: { profile: ProfileLive; estimate: string | null }) {
   return (
     <Panel aria-labelledby="results-title">
       <SectionHead
@@ -242,6 +251,11 @@ function LiveResults({ profile }: { profile: ProfileLive }) {
           <p className="mt-3 max-w-[260px] text-[14px] leading-relaxed text-muted">
             more requests per GPU than the tuned baseline, within the same latency rules.
           </p>
+          {estimate && (
+            <Link href={estimate} className={btn({ variant: "secondary", size: "sm", className: "mt-4" })}>
+              Estimate your savings <ArrowRight size={14} />
+            </Link>
+          )}
         </div>
         <CapacityBars profile={profile} />
       </div>
