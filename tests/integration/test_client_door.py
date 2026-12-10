@@ -1,5 +1,5 @@
 """The client door: ramspan.com's servers call the client portal's routes with the proxy key, and the proxy stamps
-them x-ramspan-channel: client. That door reaches the portal's routes and nothing else; the public door and the
+them x-ramspan-channel: client. That door reaches the portal's routes alone; the public door and the
 miner door refuse the portal's routes. Requests on the operator's own machine reach them as before."""
 
 from __future__ import annotations
