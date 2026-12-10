@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import pytest
 from ramspan_api.store.db import now, tx
-from ramspan_api.store.schema import client_accounts, client_auth_attempts, client_sessions
+from ramspan_api.store.schema import client_accounts, client_auth_attempts, client_invites, client_sessions
 from sqlalchemy import select, update
 
 from .client_helpers import PASSWORD, account_id, err, invitation, link_for, session, set_account, sign_up
@@ -321,17 +321,31 @@ def test_an_expired_or_unknown_link_is_invalid(portal, portal_ctx):
     err(portal.get("/v1/client/invites/unknown-token"), 410, "invite_invalid")
 
 
-def test_a_link_for_an_account_on_hold_or_closed(portal, portal_ctx):
+def test_a_link_for_an_account_on_hold_or_closed_is_invalid(portal, portal_ctx):
     token = invitation(portal_ctx)
     set_account(portal_ctx, "grace@example.com", disabled_at=now())
-    err(portal.get(f"/v1/client/invites/{token}"), 403, "account_disabled")
-    err(
-        portal.post(f"/v1/client/invites/{token}/accept", json={"password": PASSWORD}),
-        403,
-        "account_disabled",
-    )
-    set_account(portal_ctx, "grace@example.com", deleted_at=now())
     err(portal.get(f"/v1/client/invites/{token}"), 410, "invite_invalid")
+    err(portal.post(f"/v1/client/invites/{token}/accept", json={"password": PASSWORD}), 410, "invite_invalid")
+    set_account(portal_ctx, "grace@example.com", disabled_at=None, deleted_at=now())
+    err(portal.get(f"/v1/client/invites/{token}"), 410, "invite_invalid")
+    err(portal.post(f"/v1/client/invites/{token}/accept", json={"password": PASSWORD}), 410, "invite_invalid")
+
+
+def test_an_expired_earlier_link_stays_closed_after_a_newer_one(portal, portal_ctx):
+    """A newer link ends the earlier ones by expiring them; the earlier link is then invalid."""
+    first = invitation(portal_ctx)
+    with tx(portal_ctx.engine) as conn:
+        conn.execute(update(client_invites).values(expires_at=now() - timedelta(seconds=1)))
+    second = link_for(portal_ctx, account_id(portal_ctx, "grace@example.com"))
+    err(portal.post(f"/v1/client/invites/{first}/accept", json={"password": PASSWORD}), 410, "invite_invalid")
+    assert portal.post(f"/v1/client/invites/{second}/accept", json={"password": PASSWORD}).status_code == 200
+    with tx(portal_ctx.engine) as conn:
+        used = (
+            conn.execute(select(client_invites.c.used_at).order_by(client_invites.c.created_at))
+            .scalars()
+            .all()
+        )
+    assert len(used) == 2 and all(used)  # accepting marks every link of the account used, in its transaction
 
 
 def test_one_link_spends_the_accounts_other_links(portal, portal_ctx):
