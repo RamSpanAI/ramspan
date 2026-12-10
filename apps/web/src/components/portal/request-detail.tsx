@@ -1,0 +1,501 @@
+import { withdrawRequestAction } from "@/app/portal/actions";
+import { TimeAgo } from "@/components/client";
+import { btn } from "@/components/portal/button";
+import { CodeBlock, CopyButton } from "@/components/portal/code-block";
+import { ConfirmDialog } from "@/components/portal/dialog";
+import {
+  CalendarIcon,
+  EditIcon,
+  ExternalIcon,
+  MessageIcon,
+  RocketIcon,
+  ShieldIcon,
+  SparkIcon,
+} from "@/components/portal/icons";
+import { CapacityBars } from "@/components/portal/live-profile";
+import { LiveRefresh } from "@/components/portal/live-refresh";
+import { BackLink, Panel, PortalPage } from "@/components/portal/page";
+import { MatchBadge, RequestStatusPill, Stepper } from "@/components/portal/status";
+import { Avatar } from "@/components/portal/account-menu";
+import {
+  engineText,
+  gpuText,
+  initials,
+  isClosed,
+  isUpcoming,
+  labelOf,
+  num,
+  pct,
+  shortDate,
+  STATUS_MESSAGE,
+  type Booking,
+  type DeploySteps,
+  type Options,
+  type ProfileLive,
+  type RequestDetail,
+} from "@/lib/portal-types";
+import clsx from "clsx";
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+export function RequestDetailView({
+  r,
+  options,
+  calls,
+}: {
+  r: RequestDetail;
+  options: Options | null;
+  calls: Booking[];
+}) {
+  const closed = isClosed(r.status);
+  const messages = r.events.filter((e) => e.message && e.actor_kind !== "client");
+  const declineNote = [...r.events].reverse().find((e) => e.status === "declined" && e.message)?.message;
+  const upcomingCall = calls.find((b) => b.request_id === r.id && isUpcoming(b));
+  return (
+    <PortalPage>
+      <BackLink href="/portal">Your requests</BackLink>
+      <header className="rise">
+        <div className="flex flex-wrap items-center gap-2">
+          <RequestStatusPill status={r.status} label={r.status_label} />
+          {r.matched && !closed && <MatchBadge />}
+        </div>
+        <h1 className="font-display text-balance mt-4 max-w-4xl text-[28px] leading-[1.12] text-text sm:text-[38px]">
+          {r.title}
+        </h1>
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-muted">
+          <span>Sent {shortDate(r.created_at)}</span>
+          <span aria-hidden className="text-faint">·</span>
+          <span>
+            Updated <TimeAgo at={r.updated_at} />
+          </span>
+          <span aria-hidden className="text-faint">·</span>
+          <span className="num font-mono text-[12.5px] text-faint">{r.id}</span>
+        </p>
+      </header>
+
+      <Panel className="rise rise-1 mt-8 px-6 py-6 sm:px-8 sm:py-7" aria-labelledby="progress-title">
+        <h2 id="progress-title" className="sr-only">
+          Progress
+        </h2>
+        <Stepper status={r.status} events={r.events} />
+        <div
+          className={clsx(
+            "mt-7 flex flex-wrap items-start gap-3 rounded-[var(--radius-sm)] px-4 py-3.5 text-[14.5px] leading-relaxed",
+            closed ? "bg-surface-2 text-muted" : "bg-accent-quiet/60 text-text",
+          )}
+        >
+          {r.status === "declined" ? (
+            <span>
+              <span className="font-semibold text-text">This request is closed.</span>{" "}
+              {declineNote ?? "The team left a note in the messages below."}
+            </span>
+          ) : r.status === "withdrawn" ? (
+            <span>
+              {STATUS_MESSAGE.withdrawn}{" "}
+              <Link href="/portal/requests/new" className="link">
+                Start a new request
+              </Link>{" "}
+              whenever you&apos;re ready.
+            </span>
+          ) : (
+            <span>
+              <span className="font-semibold">{r.status_label}.</span> {STATUS_MESSAGE[r.status]}
+            </span>
+          )}
+        </div>
+      </Panel>
+
+      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid min-w-0 gap-8">
+          {r.profile && <LiveResults profile={r.profile} />}
+          {r.deploy && <DeployPanel deploy={r.deploy} profile={r.profile} />}
+          <Messages messages={messages} />
+          <SetupCard r={r} options={options} />
+        </div>
+        <aside className="grid gap-6">
+          <NextStep r={r} upcomingCall={upcomingCall} />
+          <Panel className="p-6" aria-labelledby="history-title">
+            <h2 id="history-title" className="eyebrow">
+              History
+            </h2>
+            <ol className="mt-4 space-y-3.5">
+              {r.events
+                .map((e, i) => ({ e, i }))
+                .reverse()
+                .map(({ e, i }, k) => (
+                <li key={i} className="flex gap-3 text-[13.5px]">
+                  <span
+                    aria-hidden
+                    className={clsx("mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full", k === 0 ? "bg-accent" : "bg-line-strong")}
+                  />
+                  <div className="min-w-0">
+                    <p className="text-text">{historyLine(e, i)}</p>
+                    <p className="num mt-0.5 font-mono text-[11.5px] text-faint">
+                      {shortDate(e.at)}
+                      {e.actor_kind === "team" && e.actor_name ? ` · ${e.actor_name}` : ""}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </Panel>
+          {r.can_withdraw && (
+            <div className="px-1">
+              <ConfirmDialog
+                trigger="Withdraw this request"
+                triggerClass="text-[13.5px] text-muted underline decoration-line-strong underline-offset-4 hover:text-danger hover:decoration-danger"
+                title="Withdraw this request?"
+                body="The team stops work on it, and it moves to your closed requests. You can send a new request any time."
+                confirm="Withdraw request"
+                pending="Withdrawing…"
+                cancel="Keep request"
+                action={withdrawRequestAction.bind(null, r.id)}
+                reasonLabel="Tell us why"
+                reasonPlaceholder="It helps us improve, and the team reads every note."
+              />
+            </div>
+          )}
+        </aside>
+      </div>
+    </PortalPage>
+  );
+}
+
+function historyLine(e: RequestDetail["events"][number], index: number): string {
+  if (e.actor_kind === "client") {
+    if (index === 0) return "You sent the request";
+    if (e.status === "withdrawn") return "You withdrew the request";
+    return "You updated the setup";
+  }
+  return e.status_label;
+}
+
+function SectionHead({
+  icon,
+  title,
+  aside,
+  sub,
+  id,
+}: {
+  icon: ReactNode;
+  title: string;
+  aside?: ReactNode;
+  sub?: ReactNode;
+  id?: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-6 py-5 sm:px-7">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-text">
+          {icon}
+        </span>
+        <div className="min-w-0">
+          <h2 id={id} className="text-[16px] font-semibold tracking-[-0.01em] text-text">
+            {title}
+          </h2>
+          {sub && <p className="mt-0.5 text-[13.5px] leading-snug text-muted">{sub}</p>}
+        </div>
+      </div>
+      {aside}
+    </div>
+  );
+}
+
+function LiveResults({ profile }: { profile: ProfileLive }) {
+  return (
+    <Panel aria-labelledby="results-title">
+      <SectionHead
+          id="results-title"
+          icon={<SparkIcon size={16} />}
+          title="Live results"
+          sub={profile.title}
+          aside={<LiveRefresh />}
+        />
+      <div className="grid gap-8 px-6 py-6 sm:px-7 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:items-center">
+        <div>
+          <p className="font-display text-[60px] leading-none text-accent-ink">{pct(profile.gain_pct)}</p>
+          <p className="mt-3 max-w-[260px] text-[14px] leading-relaxed text-muted">
+            more requests per GPU than the tuned baseline, within the same latency rules.
+          </p>
+        </div>
+        <CapacityBars profile={profile} />
+      </div>
+      <dl className="grid grid-cols-2 border-t border-line sm:grid-cols-3">
+        <Cell label="Champion" value={profile.champion_version !== null ? `v${profile.champion_version}` : "—"} />
+        <Cell label="Since" value={shortDate(profile.champion_since)} />
+        <Cell label="Miner submissions" value={num(profile.submissions_total)} className="col-span-2 sm:col-span-1" />
+      </dl>
+      <p className="border-t border-line px-6 py-4 text-[13px] leading-relaxed text-muted sm:px-7">
+        Capacity is measured on one {profile.hardware} with the profile&apos;s pinned model and engine.{" "}
+        <Link href="/docs/rules" className="link">
+          How results are measured
+        </Link>
+      </p>
+    </Panel>
+  );
+}
+
+function Cell({ label, value, className }: { label: string; value: ReactNode; className?: string }) {
+  return (
+    <div className={clsx("border-line px-6 py-4 sm:px-7 [&:not(:last-child)]:border-r", className)}>
+      <dt className="eyebrow text-[10px]">{label}</dt>
+      <dd className="num mt-1 font-mono text-[15px] text-text">{value}</dd>
+    </div>
+  );
+}
+
+function DeployPanel({ deploy, profile }: { deploy: DeploySteps; profile: ProfileLive | null }) {
+  const args = deploy.engine_args.join(" \\\n  ");
+  return (
+    <Panel aria-labelledby="deploy-title" id="deploy">
+      <SectionHead
+          id="deploy-title"
+          icon={<RocketIcon size={16} />}
+          title="Deploy the faster engine"
+          sub={
+            profile?.champion_version
+              ? `Champion v${profile.champion_version}, built on the engine image you run today.`
+              : "Built on the engine image you run today."
+          }
+        />
+      <ol className="space-y-7 px-6 py-6 sm:px-7">
+        <DeployStep n={1} title="Build the image" body={<>Starts from <code className="font-mono text-[12.5px] text-text">{deploy.base_image}</code> and applies the verified patch.</>}>
+          <CodeBlock title="Dockerfile" code={deploy.dockerfile} />
+        </DeployStep>
+        <DeployStep n={2} title="Run it" body="Build once, then start the engine on each GPU host as you do today.">
+          <CodeBlock title="Terminal" code={deploy.run_command} language="shell" />
+        </DeployStep>
+        <DeployStep
+          n={3}
+          title="Engine arguments"
+          body="The tuned flags the champion was measured with. Keep them when you add your own."
+        >
+          <CodeBlock title="Arguments" code={args} />
+        </DeployStep>
+      </ol>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4 sm:px-7">
+        <p className="flex items-start gap-2 text-[13.5px] leading-snug text-muted">
+          <ShieldIcon size={16} className="mt-px shrink-0 text-ok" />
+          <span>{deploy.note}</span>
+        </p>
+        <span className="flex items-center gap-1">
+          <a href={deploy.patch_url} className={btn({ variant: "quiet", size: "sm" })} target="_blank" rel="noreferrer">
+            Patch <ExternalIcon size={13} />
+          </a>
+          <CopyButton value={deploy.patch_url} label="Copy link" />
+        </span>
+      </div>
+    </Panel>
+  );
+}
+
+function DeployStep({ n, title, body, children }: { n: number; title: string; body: ReactNode; children: ReactNode }) {
+  return (
+    <li className="grid gap-3 sm:grid-cols-[28px_minmax(0,1fr)] sm:gap-4">
+      <span className="num flex h-7 w-7 items-center justify-center rounded-full border border-line-strong font-mono text-[12px] text-accent-ink">
+        {n}
+      </span>
+      <div className="min-w-0">
+        <p className="text-[15px] font-semibold text-text">{title}</p>
+        <p className="mt-0.5 text-[13.5px] leading-relaxed text-muted">{body}</p>
+        <div className="mt-3">{children}</div>
+      </div>
+    </li>
+  );
+}
+
+function Messages({ messages }: { messages: RequestDetail["events"] }) {
+  return (
+    <Panel aria-labelledby="messages-title">
+      <SectionHead
+          id="messages-title"
+          icon={<MessageIcon size={16} />}
+          title="Messages from the team"
+          aside={messages.length ? <span className="num font-mono text-[12px] text-faint">{messages.length}</span> : undefined}
+        />
+      {messages.length ? (
+        <ol className="space-y-5 px-6 py-6 sm:px-7">
+          {[...messages].reverse().map((m, i) => (
+            <li key={i} className="flex gap-3.5">
+              {m.actor_kind === "team" && m.actor_name ? (
+                <Avatar name={m.actor_name} size={34} />
+              ) : (
+                <span
+                  aria-hidden
+                  className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-accent-quiet text-[12px] font-semibold text-accent-ink"
+                >
+                  {initials("Ram Span")}
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+                  <span className="font-semibold text-text">
+                    {m.actor_kind === "team" && m.actor_name ? m.actor_name : "RamSpan"}
+                  </span>
+                  <span className="text-faint">{m.actor_kind === "team" ? "RamSpan team" : "Update"}</span>
+                  <span className="text-faint">·</span>
+                  <span className="text-faint">
+                    <TimeAgo at={m.at} />
+                  </span>
+                </p>
+                <div className="mt-1.5 rounded-[4px_14px_14px_14px] border border-line bg-bg px-4 py-3 text-[14.5px] leading-relaxed text-text">
+                  {m.message}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div className="px-6 py-10 text-center sm:px-7">
+          <p className="text-[15px] font-medium text-text">The team writes here</p>
+          <p className="mx-auto mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-muted">
+            When there&apos;s news about your request, the team&apos;s messages appear in this thread.
+          </p>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function SetupCard({ r, options }: { r: RequestDetail; options: Options | null }) {
+  const s = r.setup;
+  const o = options ?? undefined;
+  const rows: [string, ReactNode][] = [
+    ["GPUs", gpuText(s, o)],
+    ["Model", <span key="m" className="break-all font-mono text-[13.5px]">{s.model.name}</span>],
+    ["Quantization", labelOf(o?.quantizations, s.model.quantization)],
+    ["Longest context", s.model.context_tokens ? `${num(s.model.context_tokens)} tokens` : "Not set"],
+    ["Engine", engineText(s, o)],
+    ["Kind of traffic", s.traffic.workloads.map((w) => labelOf(o?.workloads, w)).join(", ")],
+    ["Typical request", `${num(s.traffic.prompt_tokens)} tokens in · ${num(s.traffic.output_tokens)} out`],
+    ["Peak", s.traffic.peak_rps ? `${num(s.traffic.peak_rps)} req/s` : "Not set"],
+    ["Multi-turn", s.traffic.multi_turn ? "Yes" : "No"],
+    ["Priority", labelOf(o?.priorities, s.goals.priority)],
+    [
+      "Latency targets",
+      [
+        s.goals.ttft_ms ? `First token within ${num(s.goals.ttft_ms)} ms` : null,
+        s.goals.tokens_per_s ? `${num(s.goals.tokens_per_s)} tokens/s` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ") || "None set",
+    ],
+  ];
+  return (
+    <Panel aria-labelledby="setup-title">
+      <SectionHead
+          id="setup-title"
+          icon={<EditIcon size={15} />}
+          title="Your setup"
+          aside={
+            r.can_edit ? (
+              <Link href={`/portal/requests/${r.id}/edit`} className={btn({ variant: "secondary", size: "sm" })}>
+                <EditIcon size={14} /> Edit
+              </Link>
+            ) : undefined
+          }
+        />
+      <dl className="grid gap-x-8 px-6 py-3 sm:grid-cols-2 sm:px-7">
+        {rows.map(([k, v]) => (
+          <div key={k} className="min-w-0 border-b border-line py-3 last:border-0 sm:[&:nth-last-child(2)]:border-0">
+            <dt className="text-[12.5px] text-muted">{k}</dt>
+            <dd className="mt-0.5 break-words text-[14.5px] text-text">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {r.notes && (
+        <div className="border-t border-line px-6 py-5 sm:px-7">
+          <p className="text-[12.5px] text-muted">Notes</p>
+          <p className="mt-1 whitespace-pre-line text-[14.5px] leading-relaxed text-text">{r.notes}</p>
+        </div>
+      )}
+      {!r.can_edit && !isClosed(r.status) && (
+        <p className="border-t border-line px-6 py-4 text-[13px] text-muted sm:px-7">
+          The setup is pinned so every result compares like with like. To change it,{" "}
+          <Link href={`/portal/calls/book?request=${r.id}`} className="link">
+            book a call
+          </Link>
+          .
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+const NEXT: Record<string, { title: string; body: string; cta?: string }> = {
+  submitted: {
+    title: "We're on it",
+    body: "The team reviews new requests and writes to you here. A call is the fastest way to share context.",
+    cta: "Book a call",
+  },
+  in_review: {
+    title: "Talk it through",
+    body: "We're sizing a profile for your setup. A short call helps us match your traffic closely.",
+    cta: "Book a call",
+  },
+  accepted: {
+    title: "Your profile is being prepared",
+    body: "We pin your setup and measure a tuned baseline. Miners start competing as soon as it's live.",
+    cta: "Book a call",
+  },
+  live: {
+    title: "Miners are competing",
+    body: "Results above update as new champions are verified. You can deploy the current champion whenever you like.",
+    cta: "Plan a rollout call",
+  },
+  improved: {
+    title: "Roll out the faster engine",
+    body: "A verified faster engine is ready. Book a call and we'll walk through the rollout with your team.",
+    cta: "Book a rollout call",
+  },
+  deployed: {
+    title: "Running on your GPUs",
+    body: "The faster engine is serving your traffic. Newer champions appear here as they're verified.",
+    cta: "Book a check-in",
+  },
+  declined: {
+    title: "Something else in mind?",
+    body: "Send a new request for another setup, or book a call to talk about what fits.",
+    cta: "Book a call",
+  },
+  withdrawn: {
+    title: "Ready when you are",
+    body: "Send a new request whenever your setup or plans change.",
+  },
+};
+
+function NextStep({ r, upcomingCall }: { r: RequestDetail; upcomingCall?: Booking }) {
+  const n = NEXT[r.status];
+  return (
+    <Panel className="p-6" aria-labelledby="next-title">
+      <p className="eyebrow">Next step</p>
+      <h2 id="next-title" className="mt-3 text-[17px] font-semibold tracking-[-0.01em] text-text">
+        {n.title}
+      </h2>
+      <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{n.body}</p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        {upcomingCall ? (
+          <Link href="/portal/calls" className={btn({ variant: "secondary" })}>
+            <CalendarIcon size={16} />
+            Call booked · {shortDate(upcomingCall.starts_at)}
+          </Link>
+        ) : n.cta ? (
+          <Link href={`/portal/calls/book?request=${r.id}`} className={btn({ variant: r.status === "improved" ? "primary" : "secondary" })}>
+            <CalendarIcon size={16} />
+            {n.cta}
+          </Link>
+        ) : null}
+        {r.deploy && (
+          <a href="#deploy" className={btn({ variant: r.status === "improved" ? "secondary" : "quiet" })}>
+            Deploy steps
+          </a>
+        )}
+        {isClosed(r.status) && (
+          <Link href="/portal/requests/new" className={btn({ variant: "primary" })}>
+            New request
+          </Link>
+        )}
+      </div>
+    </Panel>
+  );
+}
