@@ -169,9 +169,11 @@ export function BookingPicker({
                   type="button"
                   data-day
                   aria-pressed={on}
-                  onClick={() => {
+                  onClick={(e) => {
                     setDay(k);
                     setSlot(null);
+                    // on a narrow screen the strip scrolls: keep the chosen day in view
+                    e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
                   }}
                   className={clsx(
                     "flex w-[78px] shrink-0 flex-col items-center rounded-[12px] border px-2 pb-2.5 pt-2 transition-colors",
