@@ -139,7 +139,7 @@ function Calculator({ options, initial }: { options: Options; initial: Partial<E
   const est = match.kind === "measured" && nums ? estimate({ gain: match.gain, ...nums }) : null;
   const measured = options.open_profiles.filter((p) => measuredGain(p) !== null);
 
-  const useProfile = (p: ProfileLive) => {
+  const pickProfile = (p: ProfileLive) => {
     if (!p.match) return;
     const { gpu, model, engine } = p.match;
     setInput((x) => ({
@@ -467,7 +467,7 @@ function Calculator({ options, initial }: { options: Options; initial: Partial<E
           measured={measured}
           decimal={decimal}
           blocked={match.kind === "measured" && !nums}
-          onUseProfile={useProfile}
+          onUseProfile={pickProfile}
           onAddPrice={() => priceRef.current?.focus()}
         />
       </div>
@@ -566,7 +566,8 @@ function setupLine(input: EstimateInput, options: Options): string {
   const engine = input.engine === "other" ? input.engineOther.trim() : labelOf(options.engines, input.engine);
   const n = parseWhole(input.count);
   const count = n && Number.isFinite(n) ? `${n.toLocaleString("en-US")} × ` : "";
-  return `${count}${gpu} · ${input.model.trim()} · ${engine}`;
+  // a no-break space keeps each dot with the part before it when the line wraps
+  return `${count}${gpu}\u00a0· ${input.model.trim()}\u00a0· ${engine}`;
 }
 
 function Result({
