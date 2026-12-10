@@ -282,7 +282,7 @@ function ResultsPending({ status }: { status: string }) {
         sub="For a profile that pins your exact setup"
       />
       <div className="flex items-start gap-4 px-6 py-6 sm:px-7">
-        <div className="grid shrink-0 gap-1.5 pt-1" aria-hidden>
+        <div className="hidden shrink-0 gap-1.5 pt-1 sm:grid" aria-hidden>
           <span className="block h-2 w-24 rounded-full bg-surface-3" />
           <span className="block h-2 w-16 rounded-full bg-surface-3" />
         </div>
