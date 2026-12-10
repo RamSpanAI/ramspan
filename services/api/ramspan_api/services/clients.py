@@ -4,6 +4,9 @@ A client signs up with an email address and a password on ramspan.com, or accept
 site's servers then call this API with the client's session token. Passwords are stored as scrypt hashes and
 session tokens as SHA-256 hashes. Sign-in and sign-up attempts are counted per email address and per network
 address, so a burst of guesses waits a few minutes.
+
+A signed-in client describes a setup and asks for a profile of it, follows the request through its states, sees a
+matching live profile's results and, once the request is accepted, the steps to run the champion on its own GPUs.
 """
 
 from __future__ import annotations
@@ -16,15 +19,29 @@ import re
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, StringConstraints, field_validator
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, field_validator
+from ramspan_protocol.rules import ProfileVersion
 from sqlalchemy import Connection, delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from ..store.db import new_id, now, tx
-from ..store.schema import client_accounts, client_auth_attempts, client_invites, client_sessions
+from ..store.schema import (
+    champion_pointer,
+    champions,
+    client_accounts,
+    client_auth_attempts,
+    client_invites,
+    client_sessions,
+    profile_request_events,
+    profile_requests,
+    profile_versions,
+    submissions,
+)
 from .context import AppContext, ServiceError
+from .public import champion_stack, engine_args_for
+from .queue import current_champion
 
 SCRYPT_N, SCRYPT_R, SCRYPT_P, SCRYPT_DKLEN = 2**14, 8, 1, 32
 PASSWORD_MIN, PASSWORD_MAX = 10, 200
@@ -533,3 +550,593 @@ def accept_invite(ctx: AppContext, token: str, body: InviteAcceptIn, ip: str, us
     if invite is None:  # spent by a second click a moment ago
         raise ServiceError(*INVITE_INVALID)
     return result
+
+
+# --- profile requests ----------------------------------------------------------------------------------------
+#
+# A client describes a setup (GPUs, model, engine, traffic, goals) and asks for a profile of it. A setup that runs
+# on a live profile's GPU, model and engine matches it at once, and the client then sees that profile's results.
+
+STATUS_LABELS = {
+    "submitted": "Received",
+    "in_review": "In review",
+    "accepted": "Accepted",
+    "live": "Miners competing",
+    "improved": "Faster engine ready",
+    "deployed": "Deployed",
+    "declined": "Closed",
+    "withdrawn": "Withdrawn",
+}
+STATUS_NOTES = {
+    "submitted": "We have your request and will review it shortly.",
+    "in_review": "We're reviewing your setup.",
+    "accepted": "Accepted. We're preparing your profile.",
+    "live": "Your profile is live. Miners are competing to make it faster.",
+    "improved": "A verified faster engine is ready for your setup.",
+    "deployed": "The faster engine is running on your GPUs.",
+    "declined": "This request is closed.",
+    "withdrawn": "You withdrew this request.",
+}
+EDITABLE = ("submitted", "in_review")
+WITHDRAWABLE = ("submitted", "in_review", "accepted", "live", "improved")
+DEPLOYABLE = ("accepted", "live", "improved", "deployed")
+
+GPUS = (
+    ("h100_sxm", "H100 SXM 80GB", 80),
+    ("h100_pcie", "H100 PCIe 80GB", 80),
+    ("h100_nvl", "H100 NVL 94GB", 94),
+    ("h200", "H200 141GB", 141),
+    ("b200", "B200 192GB", 192),
+    ("gb200", "GB200", None),
+    ("a100_80", "A100 80GB", 80),
+    ("a100_40", "A100 40GB", 40),
+    ("l40s", "L40S 48GB", 48),
+    ("l4", "L4 24GB", 24),
+    ("rtx6000_ada", "RTX 6000 Ada 48GB", 48),
+    ("other", "Other", None),
+)
+QUANTIZATIONS = (
+    ("bf16", "BF16"),
+    ("fp8", "FP8"),
+    ("int8", "INT8"),
+    ("int4", "INT4 (AWQ / GPTQ)"),
+    ("other", "Other"),
+)
+ENGINES = (
+    ("vllm", "vLLM"),
+    ("sglang", "SGLang"),
+    ("tensorrt_llm", "TensorRT-LLM"),
+    ("tgi", "TGI"),
+    ("other", "Other"),
+)
+WORKLOADS = (
+    ("chat", "Chat assistants", "Conversations with people: short prompts, streamed answers."),
+    ("rag", "Search and RAG", "Long prompts with retrieved documents, shorter answers."),
+    ("agents", "Agents and tools", "Many steps with tool calls; the context grows with each step."),
+    ("code", "Code", "Code completion and code chat over files and repositories."),
+    ("batch", "Batch jobs", "Large offline jobs where throughput matters most."),
+    ("other", "Other", "Something else: tell us about it in the notes."),
+)
+PRIORITIES = (
+    (
+        "more_requests",
+        "Serve more requests per GPU",
+        "The most requests each GPU serves within your latency.",
+    ),
+    ("lower_latency", "Faster responses", "A shorter wait for the first token and faster streaming."),
+    ("lower_cost", "Lower cost per request", "The fewest GPU hours for the same traffic."),
+)
+GPU_LABEL = {i: label for i, label, _ in GPUS}
+ENGINE_LABEL = dict(ENGINES)
+
+GpuId = Literal[
+    "h100_sxm",
+    "h100_pcie",
+    "h100_nvl",
+    "h200",
+    "b200",
+    "gb200",
+    "a100_80",
+    "a100_40",
+    "l40s",
+    "l4",
+    "rtx6000_ada",
+    "other",
+]
+QuantizationId = Literal["bf16", "fp8", "int8", "int4", "other"]
+EngineId = Literal["vllm", "sglang", "tensorrt_llm", "tgi", "other"]
+WorkloadId = Literal["chat", "rag", "agents", "code", "batch", "other"]
+PriorityId = Literal["more_requests", "lower_latency", "lower_cost"]
+
+
+def _blank_to_none(v):
+    return (v.strip() or None) if isinstance(v, str) else v
+
+
+def _optional_text(max_length: int):
+    return Annotated[_text(max_length) | None, BeforeValidator(_blank_to_none)]
+
+
+class GpuIn(BaseModel):
+    model: GpuId
+    other: _optional_text(120) = None
+    count: int = Field(ge=1, le=100_000)
+
+
+class ModelIn(BaseModel):
+    name: _text(200, 2)
+    quantization: QuantizationId
+    context_tokens: int | None = Field(None, ge=1, le=10_000_000)
+
+
+class EngineIn(BaseModel):
+    name: EngineId
+    version: _optional_text(40) = None
+    other: _optional_text(120) = None
+
+
+class TrafficIn(BaseModel):
+    workloads: list[WorkloadId] = Field(min_length=1, max_length=6)
+    prompt_tokens: int = Field(ge=1, le=1_000_000)
+    output_tokens: int = Field(ge=1, le=200_000)
+    peak_rps: float | None = Field(None, gt=0, le=10_000_000)
+    multi_turn: bool = False
+
+    @field_validator("workloads")
+    @classmethod
+    def _once_each(cls, v: list[str]) -> list[str]:
+        return list(dict.fromkeys(v))
+
+
+class GoalsIn(BaseModel):
+    priority: PriorityId = "more_requests"
+    ttft_ms: int | None = Field(None, ge=1, le=600_000)
+    tokens_per_s: int | None = Field(None, ge=1, le=1_000_000)
+
+
+class Setup(BaseModel):
+    gpu: GpuIn
+    model: ModelIn
+    engine: EngineIn
+    traffic: TrafficIn
+    goals: GoalsIn
+
+
+class RequestIn(BaseModel):
+    setup: Setup
+    notes: _optional_text(5000) = None
+
+
+class RequestEditIn(BaseModel):
+    setup: Setup | None = None
+    notes: _optional_text(5000) = None
+
+
+class WithdrawIn(BaseModel):
+    reason: _optional_text(1000) = None
+
+
+def options(ctx: AppContext) -> dict:
+    """What the request form offers, and the profiles that are live now."""
+    with tx(ctx.engine) as conn:
+        live = [v for p in active_profiles(conn) if (v := profile_live(ctx, conn, p)) is not None]
+    return {
+        "gpus": [{"id": i, "label": label, "memory_gb": gb} for i, label, gb in GPUS],
+        "quantizations": [{"id": i, "label": label} for i, label in QUANTIZATIONS],
+        "engines": [{"id": i, "label": label} for i, label in ENGINES],
+        "workloads": [{"id": i, "label": label, "hint": hint} for i, label, hint in WORKLOADS],
+        "priorities": [{"id": i, "label": label, "hint": hint} for i, label, hint in PRIORITIES],
+        "open_profiles": live,
+    }
+
+
+# --- matching ------------------------------------------------------------------------------------------------
+
+
+def _alnum(s: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+def gpu_base(name: str) -> str:
+    """A GPU's name without the vendor, the memory size or a note in brackets: 'NVIDIA H100 PCIe 80GB (whole
+    device)' and 'H100 PCIe 80GB' both give 'h100pcie'."""
+    name = re.sub(r"\(.*?\)", " ", name)
+    name = re.sub(r"\bnvidia\b", " ", name, flags=re.IGNORECASE)
+    name = re.sub(r"\b\d+\s*gb\b", " ", name, flags=re.IGNORECASE)
+    return _alnum(name)
+
+
+GPU_BASES = {i: gpu_base(label) for i, label, _ in GPUS if i != "other"}
+ENGINE_REPOS = {
+    "vllm": "vllm",
+    "sglang": "sglang",
+    "tensorrtllm": "tensorrt_llm",
+    "textgenerationinference": "tgi",
+    "tgi": "tgi",
+}
+
+
+def engine_id_for(repo: str) -> str | None:
+    """The form's engine id for an engine repository, e.g. vllm-project/vllm → vllm."""
+    return ENGINE_REPOS.get(_alnum(repo.rstrip("/").rsplit("/", 1)[-1]))
+
+
+@dataclass(frozen=True)
+class ProfilePins:
+    """What a live profile pins, in the request form's terms."""
+
+    profile_id: str
+    gpu: str | None  # a GPU id of the form, when the profile's GPU is one of them
+    gpu_base: str
+    model: str  # the model's repository id
+    engine: str | None  # an engine id of the form
+
+
+def gpu_name(profile, args: dict | None) -> str:
+    """The profile's GPU as its engine arguments file names it, else as the profile names it."""
+    return ((args or {}).get("gpu") or {}).get("name") or profile.hardware.gpu
+
+
+def profile_pins(profile, args: dict | None) -> ProfilePins:
+    base = gpu_base(gpu_name(profile, args))
+    return ProfilePins(
+        profile_id=profile.profile_id,
+        gpu=next((i for i, b in GPU_BASES.items() if b == base), None),
+        gpu_base=base,
+        model=profile.model.repo,
+        engine=engine_id_for(profile.engine.repo),
+    )
+
+
+def setup_matches(setup: dict, pins: ProfilePins) -> bool:
+    """Same GPU, model and engine as the profile, case aside. The model matches by its repository id or by the
+    last part of it ('Qwen/Qwen3.8-27B-FP8' or 'qwen3.8-27b-fp8'). The GPU count and engine version may differ:
+    the profile measures one GPU, and its engine image comes with the deployment steps."""
+    gpu, engine = setup["gpu"], setup["engine"]
+    if gpu["model"] == "other":
+        gpu_ok = bool(gpu.get("other")) and gpu_base(gpu["other"]) == pins.gpu_base
+    else:
+        gpu_ok = gpu["model"] == pins.gpu
+    name = setup["model"]["name"].strip().lower()
+    repo = pins.model.lower()
+    model_ok = name in (repo, repo.rsplit("/", 1)[-1])
+    engine_ok = pins.engine is not None and engine["name"] == pins.engine
+    return gpu_ok and model_ok and engine_ok
+
+
+def active_profiles(conn: Connection) -> list[ProfileVersion]:
+    rows = conn.execute(
+        select(profile_versions.c.body)
+        .where(profile_versions.c.active)
+        .order_by(profile_versions.c.profile_id)
+    ).scalars()
+    return [ProfileVersion.model_validate(b) for b in rows]
+
+
+def active_profile(conn: Connection, profile_id: str | None) -> ProfileVersion | None:
+    if not profile_id:
+        return None
+    body = conn.execute(
+        select(profile_versions.c.body).where(
+            profile_versions.c.profile_id == profile_id, profile_versions.c.active
+        )
+    ).scalar()
+    return None if body is None else ProfileVersion.model_validate(body)
+
+
+def match_profile(conn: Connection, setup: dict) -> str | None:
+    for p in active_profiles(conn):
+        if setup_matches(setup, profile_pins(p, engine_args_for(p))):
+            return p.profile_id
+    return None
+
+
+# --- a live profile's results and its deployment -------------------------------------------------------------
+
+
+def _rps(milli: int | None) -> float | None:
+    return None if milli is None else round(milli / 1000, 3)
+
+
+def hardware_label(profile, args: dict | None) -> str:
+    return re.sub(r"\s*\(.*?\)\s*", " ", profile.hardware.gpu).strip() or gpu_name(profile, args)
+
+
+def engine_label(profile) -> str:
+    eid = engine_id_for(profile.engine.repo)
+    name = ENGINE_LABEL.get(eid) if eid and eid != "other" else profile.engine.repo.rsplit("/", 1)[-1]
+    return f"{name} {profile.engine.tag}"
+
+
+def profile_live(ctx: AppContext, conn: Connection, profile) -> dict | None:
+    """The profile's results as the public pages show them: the tuned baseline (champion v0), the current
+    champion, the gain between the two and how many submissions miners have sent."""
+    pid = profile.profile_id
+    if (
+        conn.execute(select(champion_pointer.c.version).where(champion_pointer.c.profile_id == pid)).scalar()
+        is None
+    ):
+        return None
+    champ = current_champion(conn, pid)
+    baseline = conn.execute(
+        select(champions.c.capacity_milli_rps).where(champions.c.profile_id == pid, champions.c.version == 0)
+    ).scalar()
+    champion = champ.capacity_milli_rps
+    gain = round((champion / baseline - 1) * 100, 1) if baseline and champion else None
+    total = conn.execute(
+        select(func.count()).select_from(submissions).where(submissions.c.profile_id == pid)
+    ).scalar()
+    args = engine_args_for(profile)
+    pins = profile_pins(profile, args)
+    return {
+        "profile_id": pid,
+        "version": profile.version,
+        "title": profile.title,
+        "hardware": hardware_label(profile, args),
+        "model": profile.model.repo,
+        "engine": engine_label(profile),
+        "baseline_rps": _rps(baseline),
+        "champion_rps": _rps(champion),
+        "gain_pct": gain,
+        "champion_version": champ.version,
+        "champion_since": iso(champ.promoted_at),
+        "submissions_total": int(total or 0),
+        "updated_at": iso(now()),
+        # the request form's ids this profile matches, so a form can show the match while it is filled in
+        "match": {"gpu": pins.gpu, "model": pins.model, "engine": pins.engine},
+    }
+
+
+def engine_image(profile, args: dict | None) -> str | None:
+    """The engine's public image at the profile's engine tag, e.g. vllm/vllm-openai:v0.34.0."""
+    pinned = ((args or {}).get("engine") or {}).get("image") or ""
+    name = pinned.split("@", 1)[0]
+    if ":" in name.rsplit("/", 1)[-1]:
+        name = name.rsplit(":", 1)[0]
+    if not name and engine_id_for(profile.engine.repo) == "vllm":
+        name = "vllm/vllm-openai"
+    return f"{name}:{profile.engine.tag}" if name else None
+
+
+def flag_lines(args: dict) -> list[str]:
+    """Engine arguments as command-line flags, one per entry ('--max-model-len 32768'); true is a bare flag."""
+    out: list[str] = []
+    for k, v in args.items():
+        if v is True:
+            out.append(f"--{k}")
+        elif v is not False and v is not None:
+            out.append(f"--{k} {v}")
+    return out
+
+
+SITE_PACKAGES = (
+    "python3 -c 'import importlib.util, pathlib; "
+    'print(pathlib.Path(importlib.util.find_spec("vllm").origin).parents[1])\''
+)
+
+
+def deploy_steps(ctx: AppContext, conn: Connection, profile) -> dict | None:
+    """How to run the current champion on the client's own GPUs: the engine image, the champion's patches applied
+    in order on top of it, and the profile's engine arguments."""
+    args = engine_args_for(profile)
+    base = engine_image(profile, args)
+    if base is None:
+        return None
+    champ = current_champion(conn, profile.profile_id)
+    stack = champion_stack(conn, profile.profile_id, champ.version)
+    origin = ctx.settings.public_origin.rstrip("/")
+    urls = [f"{origin}{p['download']}" for p in stack]
+    digest = profile.engine.image_digest
+    tag = f"ramspan-engine:champion-v{champ.version}"
+    lines = [
+        f"# RamSpan champion v{champ.version} for {profile.title} (profile {profile.profile_id} {profile.version})",
+        f"FROM {base}@{digest}" if digest else f"FROM {base}",
+    ]
+    if stack:
+        lines += [
+            f"ADD {url} /tmp/ramspan/champion-v{p['version']}.tar.gz"
+            for url, p in zip(urls, stack, strict=True)
+        ]
+        steps = [
+            f"tar -xzf champion-v{p['version']}.tar.gz patch.diff && "
+            'patch -d "$site" -p1 --forward --batch < patch.diff'
+            for p in stack
+        ]
+        lines.append(
+            "RUN set -e; \\\n"
+            f'    site="$({SITE_PACKAGES})"; \\\n'
+            "    cd /tmp/ramspan; \\\n" + "".join(f"    {s}; \\\n" for s in steps) + "    rm -rf /tmp/ramspan"
+        )
+    flags = flag_lines((args or {}).get("args") or {})
+    model = [f"--model {profile.model.repo}", f"--revision {profile.model.revision}"]
+    run = [
+        f"docker build -t {tag} .",
+        "docker run --gpus all --ipc=host -p 8000:8000 \\\n"
+        "  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n"
+        f"  {tag} \\\n" + " \\\n".join(f"  {f}" for f in model + flags),
+    ]
+    patched = (
+        f"The image is {ENGINE_LABEL.get(engine_id_for(profile.engine.repo) or '', 'the engine')} "
+        f"{profile.engine.tag} with champion v{champ.version}'s code"
+        if stack
+        else f"The image is the tuned baseline, {engine_label(profile)}"
+    )
+    note = (
+        f"{patched}. It serves the same OpenAI-compatible API, so your applications keep calling it as before. "
+        f"The engine arguments are the profile's settings for one {hardware_label(profile, args)} with "
+        f"{profile.model.repo}; add your usual serving options, such as the port or an API key."
+    )
+    return {
+        "base_image": base,
+        "patch_url": urls[-1] if urls else None,
+        "patch_urls": urls,
+        "engine_args": flags,
+        "dockerfile": "\n".join(lines) + "\n",
+        "run_command": "\n".join(run),
+        "note": note,
+    }
+
+
+# --- the client's requests -----------------------------------------------------------------------------------
+
+
+def request_title(setup: dict) -> str:
+    """'8 × H100 SXM · Qwen/Qwen3.8-27B-FP8 · vLLM 0.34.0'."""
+    gpu, engine = setup["gpu"], setup["engine"]
+    if gpu["model"] == "other":
+        gpu_text = gpu.get("other") or "Other GPU"
+    else:
+        gpu_text = re.sub(r"\s+\d+GB$", "", GPU_LABEL[gpu["model"]])
+    engine_text = (
+        (engine.get("other") or "Other engine") if engine["name"] == "other" else ENGINE_LABEL[engine["name"]]
+    )
+    if engine.get("version"):
+        engine_text += f" {engine['version']}"
+    return f"{gpu['count']} × {gpu_text} · {setup['model']['name']} · {engine_text}"
+
+
+def _request_row(conn: Connection, client: Client, request_id: str, lock: bool = False):
+    q = select(profile_requests).where(
+        profile_requests.c.id == request_id, profile_requests.c.account_id == client.id
+    )
+    row = conn.execute(q.with_for_update() if lock else q).first()
+    if row is None:
+        raise ServiceError("not_found", "That request was not found in your account.", 404)
+    return row
+
+
+def request_summary(r) -> dict:
+    return {
+        "id": r.id,
+        "status": r.status,
+        "status_label": STATUS_LABELS[r.status],
+        "title": request_title(r.setup),
+        "matched": r.matched_profile_id is not None,
+        "created_at": iso(r.created_at),
+        "updated_at": iso(r.updated_at),
+    }
+
+
+def request_detail(ctx: AppContext, conn: Connection, r) -> dict:
+    events = conn.execute(
+        select(profile_request_events)
+        .where(profile_request_events.c.request_id == r.id)
+        .order_by(profile_request_events.c.id)
+    ).all()
+    profile = active_profile(conn, r.profile_id) or active_profile(conn, r.matched_profile_id)
+    note = STATUS_NOTES[r.status]
+    if r.status == "declined":
+        note = next((e.message for e in reversed(events) if e.status == "declined" and e.message), note)
+    return {
+        **request_summary(r),
+        "status_note": note,
+        "setup": r.setup,
+        "notes": r.notes,
+        "events": [
+            {
+                "at": iso(e.at),
+                "status": e.status,
+                "status_label": STATUS_LABELS.get(e.status, e.status),
+                "actor_kind": e.actor_kind,
+                "actor_name": e.actor_name,
+                "message": e.message,
+            }
+            for e in events
+        ],
+        "profile": profile_live(ctx, conn, profile) if profile else None,
+        "deploy": deploy_steps(ctx, conn, profile) if profile and r.status in DEPLOYABLE else None,
+        "can_edit": r.status in EDITABLE,
+        "can_withdraw": r.status in WITHDRAWABLE,
+    }
+
+
+def _event(conn: Connection, request_id: str, status: str, client: Client, message: str | None, at) -> None:
+    conn.execute(
+        profile_request_events.insert().values(
+            request_id=request_id,
+            at=at,
+            status=status,
+            actor_kind="client",
+            actor_name=client.account.name,
+            message=message,
+        )
+    )
+
+
+def create_request(ctx: AppContext, client: Client, body: RequestIn) -> dict:
+    setup = body.setup.model_dump(mode="json")
+    at = now()
+    with tx(ctx.engine) as conn:
+        rid = new_id("req")
+        conn.execute(
+            profile_requests.insert().values(
+                id=rid,
+                account_id=client.id,
+                status="submitted",
+                setup=setup,
+                notes=body.notes,
+                matched_profile_id=match_profile(conn, setup),
+                created_at=at,
+                updated_at=at,
+            )
+        )
+        _event(conn, rid, "submitted", client, None, at)
+        return {"request": request_detail(ctx, conn, _request_row(conn, client, rid))}
+
+
+def list_requests(ctx: AppContext, client: Client) -> dict:
+    with tx(ctx.engine) as conn:
+        rows = conn.execute(
+            select(profile_requests)
+            .where(profile_requests.c.account_id == client.id)
+            .order_by(profile_requests.c.created_at.desc(), profile_requests.c.id.desc())
+        ).all()
+    return {"requests": [request_summary(r) for r in rows]}
+
+
+def get_request(ctx: AppContext, client: Client, request_id: str) -> dict:
+    with tx(ctx.engine) as conn:
+        return {"request": request_detail(ctx, conn, _request_row(conn, client, request_id))}
+
+
+def edit_request(ctx: AppContext, client: Client, request_id: str, body: RequestEditIn) -> dict:
+    """A request's setup and notes can change while it is Received or In review."""
+    sent = body.model_fields_set & {"setup", "notes"}
+    if not sent or ("setup" in sent and body.setup is None and "notes" not in sent):
+        raise ServiceError("invalid_input", "Please send the setup or the notes to change.", 422)
+    at = now()
+    with tx(ctx.engine) as conn:
+        r = _request_row(conn, client, request_id, lock=True)
+        if r.status not in EDITABLE:
+            raise ServiceError(
+                "not_editable",
+                f"Requests can be edited while they are Received or In review; this one is "
+                f"{STATUS_LABELS[r.status]}.",
+                409,
+            )
+        values: dict = {"updated_at": at}
+        if "setup" in sent and body.setup is not None:
+            setup = body.setup.model_dump(mode="json")
+            values |= {"setup": setup, "matched_profile_id": match_profile(conn, setup)}
+        if "notes" in sent:
+            values["notes"] = body.notes
+        conn.execute(update(profile_requests).where(profile_requests.c.id == r.id).values(**values))
+        _event(conn, r.id, r.status, client, None, at)
+        return {"request": request_detail(ctx, conn, _request_row(conn, client, r.id))}
+
+
+def withdraw_request(ctx: AppContext, client: Client, request_id: str, body: WithdrawIn) -> dict:
+    at = now()
+    with tx(ctx.engine) as conn:
+        r = _request_row(conn, client, request_id, lock=True)
+        if r.status not in WITHDRAWABLE:
+            raise ServiceError(
+                "not_editable", f"This request is {STATUS_LABELS[r.status]}, so it stays as it is.", 409
+            )
+        conn.execute(
+            update(profile_requests)
+            .where(profile_requests.c.id == r.id)
+            .values(status="withdrawn", updated_at=at)
+        )
+        _event(conn, r.id, "withdrawn", client, body.reason, at)
+        return {"request": request_detail(ctx, conn, _request_row(conn, client, r.id))}

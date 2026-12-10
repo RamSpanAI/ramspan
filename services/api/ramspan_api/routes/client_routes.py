@@ -86,3 +86,52 @@ def accept_invite(
 ) -> dict:
     """Choose a password from an invitation link and sign in: {session, account}."""
     return clients.accept_invite(ctx, token, body, client_ip(request), user_agent(request))
+
+
+# --- profile requests ----------------------------------------------------------------------------------------
+
+
+@router.get("/options")
+def options(ctx: AppContext = Depends(get_ctx)) -> dict:
+    """The request form's choices and the profiles that are live now."""
+    return clients.options(ctx)
+
+
+@router.post("/requests", status_code=201)
+def create_request(
+    body: clients.RequestIn, ctx: AppContext = Depends(get_ctx), client: clients.Client = Depends(signed_in)
+) -> dict:
+    return clients.create_request(ctx, client, body)
+
+
+@router.get("/requests")
+def list_requests(ctx: AppContext = Depends(get_ctx), client: clients.Client = Depends(signed_in)) -> dict:
+    return clients.list_requests(ctx, client)
+
+
+@router.get("/requests/{request_id}")
+def get_request(
+    request_id: str, ctx: AppContext = Depends(get_ctx), client: clients.Client = Depends(signed_in)
+) -> dict:
+    return clients.get_request(ctx, client, request_id)
+
+
+@router.post("/requests/{request_id}")
+def edit_request(
+    request_id: str,
+    body: clients.RequestEditIn,
+    ctx: AppContext = Depends(get_ctx),
+    client: clients.Client = Depends(signed_in),
+) -> dict:
+    """Change the setup or the notes while the request is Received or In review."""
+    return clients.edit_request(ctx, client, request_id, body)
+
+
+@router.post("/requests/{request_id}/withdraw")
+def withdraw_request(
+    request_id: str,
+    body: clients.WithdrawIn | None = None,
+    ctx: AppContext = Depends(get_ctx),
+    client: clients.Client = Depends(signed_in),
+) -> dict:
+    return clients.withdraw_request(ctx, client, request_id, body or clients.WithdrawIn())
