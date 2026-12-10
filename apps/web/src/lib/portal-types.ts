@@ -19,9 +19,9 @@ export type EngineName = "vllm" | "sglang" | "tensorrt_llm" | "tgi" | "other";
 export type Priority = "more_requests" | "lower_latency" | "lower_cost";
 
 export type Setup = {
-  gpu: { model: GpuModel; other?: string; count: number };
+  gpu: { model: GpuModel; other?: string | null; count: number };
   model: { name: string; quantization: string; context_tokens?: number | null };
-  engine: { name: EngineName; version?: string; other?: string };
+  engine: { name: EngineName; version?: string | null; other?: string | null };
   traffic: {
     workloads: string[];
     prompt_tokens: number;
@@ -68,14 +68,15 @@ export type ProfileLive = {
   champion_since: string | null;
   submissions_total: number | null;
   updated_at: string;
-  /** Optional machine ids; when present the browser matches on them exactly. */
-  gpu_id?: string;
-  engine_id?: string;
+  /** The form ids this profile pins, so the wizard can show a match as the client types. */
+  match?: { gpu: string; model: string; engine: string };
 };
 
 export type DeploySteps = {
   base_image: string;
   patch_url: string;
+  /** Every patch in the order it applies; the last one is patch_url. */
+  patch_urls?: string[];
   engine_args: string[];
   dockerfile: string;
   run_command: string;
@@ -83,6 +84,8 @@ export type DeploySteps = {
 };
 
 export type RequestDetail = RequestSummary & {
+  /** The client-facing sentence for the current status, or the team's message when closed. */
+  status_note?: string | null;
   setup: Setup;
   notes: string | null;
   events: RequestEvent[];
@@ -102,6 +105,10 @@ export type Booking = {
   meeting_link: string | null;
   host_name: string | null;
   created_at: string;
+  client_timezone?: string | null;
+  cancelled_by?: "client" | "team" | null;
+  /** True while the client may still move or cancel it. */
+  can_change?: boolean;
 };
 
 export type Slot = { starts_at: string; ends_at: string };
@@ -170,8 +177,9 @@ export function isUpcoming(b: Booking): boolean {
   return b.status === "booked" && new Date(b.ends_at).getTime() > Date.now();
 }
 
-/** Clients can move or cancel a call until one hour before it starts. */
+/** Clients can move or cancel a call until one hour before it starts; the API says so in can_change. */
 export function isChangeable(b: Booking): boolean {
+  if (typeof b.can_change === "boolean") return b.can_change;
   return b.status === "booked" && new Date(b.starts_at).getTime() - Date.now() > 3_600_000;
 }
 
@@ -259,9 +267,9 @@ export function matchProfile(
   const gpuLabel = norm(labelOf(options.gpus, gpu).replace(/\s*\d+\s*GB$/i, ""));
   const engineLabel = norm(labelOf(options.engines, engine));
   for (const p of options.open_profiles) {
-    const gpuOk = p.gpu_id ? p.gpu_id === gpu : norm(p.hardware).includes(gpuLabel);
-    const engineOk = p.engine_id ? p.engine_id === engine : norm(p.engine).startsWith(engineLabel);
-    if (gpuOk && engineOk && modelMatches(model, p.model)) return p;
+    const gpuOk = p.match ? p.match.gpu === gpu : norm(p.hardware).includes(gpuLabel);
+    const engineOk = p.match ? p.match.engine === engine : norm(p.engine).startsWith(engineLabel);
+    if (gpuOk && engineOk && modelMatches(model, p.match?.model ?? p.model)) return p;
   }
   return null;
 }
