@@ -41,6 +41,7 @@ from ..store.schema import (
     profile_versions,
     submissions,
 )
+from . import client_mail
 from .context import AppContext, ServiceError
 from .public import champion_stack, engine_args_for
 from .queue import current_champion
@@ -500,6 +501,7 @@ def change_password(ctx: AppContext, client: Client, body: PasswordChangeIn, ip:
 
 # --- invitation links ----------------------------------------------------------------------------------------
 
+HANDLED_BY_CLIENT = "Client, back in with a link"
 INVITE_INVALID = (
     "invite_invalid",
     "This invitation link has been used or has expired. Please ask RamSpan for a new one.",
@@ -575,6 +577,15 @@ def accept_invite(ctx: AppContext, token: str, body: InviteAcceptIn, ip: str, us
                 .where(client_sessions.c.account_id == account.id, client_sessions.c.revoked_at.is_(None))
                 .values(revoked_at=at)
             )
+            # a password request waiting for the team is answered: the client is back in
+            conn.execute(
+                update(client_help_requests)
+                .where(
+                    client_help_requests.c.account_id == account.id,
+                    client_help_requests.c.handled_at.is_(None),
+                )
+                .values(handled_at=at, handled_by=HANDLED_BY_CLIENT)
+            )
             record_attempt(conn, "invite", keys, True, at)
             result = _signed_in(conn, account.id, ip, user_agent)
     if invite is None:  # spent by a second click a moment ago
@@ -582,36 +593,48 @@ def accept_invite(ctx: AppContext, token: str, body: InviteAcceptIn, ip: str, us
     return result
 
 
-def password_help(ctx: AppContext, body: PasswordHelpIn, ip: str) -> dict:
+RESET_BY = "Forgot password page"
+
+
+def password_help(
+    ctx: AppContext, body: PasswordHelpIn, ip: str
+) -> tuple[dict, client_mail.ResetLink | None]:
     """A client who forgot their password asks for a new sign-in link. The answer is the same whether or not an
-    account uses the address, so the form tells nobody which addresses have accounts. One open request per address
-    is kept; RamSpan sends the link to the account's email."""
+    account uses the address, so the form tells nobody which addresses have accounts.
+
+    With email on (and within its daily budget) the account gets a reset link by email: it works once, for 60
+    minutes, and only its hash is stored. The caller emails the returned link once the answer has left, so the
+    answer takes the same time for every address. Otherwise, or for an address without an active account, one open
+    help request per address waits for the team, as before email. ``delivery`` says which: ``email`` or ``team``."""
     keys = _keys("help", body.email, ip)
     at = now()
+    link = None
     with tx(ctx.engine) as conn:
         enforce_limits(conn, "help", keys, at)
         record_attempt(conn, "help", keys, True, at)
+        by_email = client_mail.reset_by_email(ctx, conn, email_key(body.email), at)
         account = _live_account(conn, body.email)
-        waiting = conn.execute(
-            select(client_help_requests.c.id)
-            .where(
-                func.lower(client_help_requests.c.email) == email_key(body.email),
-                client_help_requests.c.kind == "password",
-                client_help_requests.c.handled_at.is_(None),
-            )
-            .limit(1)
-        ).first()
-        if waiting is None:
+        if by_email and account is not None and account.disabled_at is None:
+            token = secrets.token_urlsafe(32)
             conn.execute(
-                client_help_requests.insert().values(
-                    id=new_id("hlp"),
-                    email=body.email,
-                    account_id=account.id if account is not None else None,
-                    kind="password",
+                client_invites.insert().values(
+                    token_hash=token_hash(token),
+                    account_id=account.id,
+                    created_by=RESET_BY,
                     created_at=at,
+                    expires_at=at + timedelta(minutes=client_mail.client_emails.RESET_MINUTES),
                 )
             )
-    return {"ok": True}
+            link = client_mail.ResetLink(
+                account_id=account.id,
+                email=account.email,
+                name=account.name,
+                has_password=account.password_hash is not None,
+                token=token,
+            )
+        else:
+            client_mail.ask_the_team(conn, body.email, account.id if account is not None else None, at)
+    return {"ok": True, "delivery": "email" if by_email else "team"}, link
 
 
 # --- profile requests ----------------------------------------------------------------------------------------
@@ -789,6 +812,8 @@ def options(ctx: AppContext) -> dict:
         "workloads": [{"id": i, "label": label, "hint": hint} for i, label, hint in WORKLOADS],
         "priorities": [{"id": i, "label": label, "hint": hint} for i, label, hint in PRIORITIES],
         "open_profiles": live,
+        # whether the portal's emails are on: a forgotten password then arrives as a link within seconds
+        "email": {"on": ctx.mailer.on},
     }
 
 

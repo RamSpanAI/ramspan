@@ -3,11 +3,11 @@ x-ramspan-client-session and the client's own address in x-ramspan-client-ip."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 
-from ..services import bookings, clients
+from ..services import bookings, client_mail, clients
 from ..services.context import AppContext
 from .deps import get_ctx
 
@@ -91,9 +91,19 @@ def accept_invite(
 
 
 @router.post("/password-help")
-def password_help(body: clients.PasswordHelpIn, request: Request, ctx: AppContext = Depends(get_ctx)) -> dict:
-    """Ask for a new sign-in link for a forgotten password: {ok}, whether or not the address has an account."""
-    return clients.password_help(ctx, body, client_ip(request))
+def password_help(
+    body: clients.PasswordHelpIn,
+    request: Request,
+    background: BackgroundTasks,
+    ctx: AppContext = Depends(get_ctx),
+) -> dict:
+    """Ask for a new sign-in link for a forgotten password: {ok, delivery}, the same whether or not the address has
+    an account. ``delivery`` is ``email`` (a reset link is on its way) or ``team`` (the team sends one). The email
+    goes out after the answer, so the answer takes the same time for every address."""
+    out, link = clients.password_help(ctx, body, client_ip(request))
+    if link is not None:
+        background.add_task(client_mail.send_reset, ctx, link)
+    return out
 
 
 # --- profile requests ----------------------------------------------------------------------------------------
