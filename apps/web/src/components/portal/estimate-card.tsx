@@ -48,8 +48,8 @@ export function EstimateCard({ profile }: { profile: ProfileLive | null }) {
           )}
         </h2>
         <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
-          Enter your GPUs and your own price per GPU-hour. We work out the saving a month and a year from our measured
-          result for that setup.
+          Enter your GPUs and your own price per GPU{"\u2011"}hour. We work out the saving a month and a year from our
+          measured result for that setup.
         </p>
         <Link href="/portal/estimate" className={btn({ variant: "secondary", className: "mt-5" })}>
           Estimate your savings <ArrowRight size={16} />
