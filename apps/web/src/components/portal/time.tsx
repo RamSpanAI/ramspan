@@ -1,7 +1,5 @@
 "use client";
 
-import { btn } from "@/components/portal/button";
-import { CalendarIcon } from "@/components/portal/icons";
 import { useSyncExternalStore } from "react";
 
 const noop = () => () => {};
@@ -79,85 +77,5 @@ export function DateTile({ at, muted }: { at: string; muted?: boolean }) {
       <span className="num font-display text-[26px] leading-none">{fmt(at, tz, { day: "numeric" })}</span>
       <span className="font-mono text-[10.5px] uppercase tracking-[0.12em]">{fmt(at, tz, { month: "short" })}</span>
     </span>
-  );
-}
-
-/* ── Add to calendar: an .ics file made in the browser ───────────────────────────────────────────── */
-
-const icsTime = (iso: string) =>
-  new Date(iso)
-    .toISOString()
-    .replace(/[-:]/g, "")
-    .replace(/\.\d{3}/, "");
-const icsText = (s: string) =>
-  s
-    .replace(/\\/g, "\\\\")
-    .replace(/\n/g, "\\n")
-    .replace(/([,;])/g, "\\$1");
-
-export function icsFor(call: {
-  id: string;
-  starts_at: string;
-  ends_at: string;
-  topic?: string | null;
-  meeting_link?: string | null;
-}): string {
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//RamSpan//Client portal//EN",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
-    "BEGIN:VEVENT",
-    `UID:${call.id}@ramspan.com`,
-    `DTSTAMP:${icsTime(new Date().toISOString())}`,
-    `DTSTART:${icsTime(call.starts_at)}`,
-    `DTEND:${icsTime(call.ends_at)}`,
-    `SUMMARY:${icsText("Call with RamSpan")}`,
-    `DESCRIPTION:${icsText(
-      [
-        call.topic,
-        call.meeting_link
-          ? `Join: ${call.meeting_link}`
-          : "The join link appears in your RamSpan portal before the call.",
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    )}`,
-    ...(call.meeting_link ? [`URL:${call.meeting_link}`, `LOCATION:${icsText(call.meeting_link)}`] : []),
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ];
-  return lines.join("\r\n");
-}
-
-export function AddToCalendar({
-  call,
-  size = "sm",
-  variant = "secondary",
-}: {
-  call: { id: string; starts_at: string; ends_at: string; topic?: string | null; meeting_link?: string | null };
-  size?: "sm" | "md" | "lg";
-  variant?: "secondary" | "quiet" | "primary";
-}) {
-  return (
-    <button
-      type="button"
-      className={btn({ variant, size })}
-      onClick={() => {
-        const blob = new Blob([icsFor(call)], { type: "text/calendar;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "ramspan-call.ics";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }}
-    >
-      <CalendarIcon size={15} />
-      Add to calendar
-    </button>
   );
 }

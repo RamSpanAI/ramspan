@@ -64,6 +64,7 @@ export default async function BookPage({
         initialRequest={request}
         reschedule={moving}
         upcomingCount={upcoming(bookings).length}
+        requestTitles={Object.fromEntries(requests.map((r) => [r.id, r.title]))}
       />
     </PortalPage>
   );
