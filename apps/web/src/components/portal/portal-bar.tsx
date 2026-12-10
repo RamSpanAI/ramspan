@@ -61,7 +61,7 @@ export function PortalBar({ company }: { company: string }) {
             className={btn({ variant: "secondary", size: "sm", className: "shrink-0" })}
           >
             <PlusIcon size={15} />
-            New request
+            <span className="sr-only sm:not-sr-only">New request</span>
           </Link>
         )}
       </div>
