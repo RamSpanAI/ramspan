@@ -3,7 +3,8 @@
 A client signs up with an email address and a password on ramspan.com, or accepts an invitation link, and the
 site's servers then call this API with the client's session token. Passwords are stored as scrypt hashes and
 session tokens as SHA-256 hashes. Sign-in and sign-up attempts are counted per email address and per network
-address, so a burst of guesses waits a few minutes.
+address, so a burst of guesses waits a few minutes. A client who forgot their password asks for a new sign-in
+link; RamSpan sends one to the account's email, and accepting it sets a new password.
 
 A signed-in client describes a setup and asks for a profile of it, follows the request through its states, sees a
 matching live profile's results and, once the request is accepted, the steps to run the champion on its own GPUs.
@@ -32,6 +33,7 @@ from ..store.schema import (
     champions,
     client_accounts,
     client_auth_attempts,
+    client_help_requests,
     client_invites,
     client_sessions,
     profile_request_events,
@@ -58,17 +60,20 @@ class Limit:
 
 
 # Sign-in counts failures; sign-up counts every attempt that reached the email check; an invitation link
-# counts unknown or spent links.
+# counts unknown or spent links; password help counts every request.
 LIMITS = {
     "signin": (Limit("email", 5, timedelta(minutes=15)), Limit("ip", 30, timedelta(minutes=15))),
     "signup": (Limit("ip", 5, timedelta(hours=1)),),
     "invite": (Limit("ip", 30, timedelta(minutes=15)),),
+    "help": (Limit("email", 3, timedelta(hours=1)), Limit("ip", 10, timedelta(hours=1))),
 }
 LIMIT_WORDS = {
     "signin": "sign-in attempts",
     "signup": "sign-ups from this network",
     "invite": "link attempts",
+    "help": "password requests",
 }
+COUNT_EVERY_ATTEMPT = ("signup", "help")
 
 _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s.]+(\.[^@\s.]+)+$")
 
@@ -123,6 +128,10 @@ class PasswordChangeIn(BaseModel):
 
 class InviteAcceptIn(BaseModel):
     password: Password
+
+
+class PasswordHelpIn(_EmailIn):
+    email: Email
 
 
 @dataclass(frozen=True)
@@ -264,7 +273,7 @@ def enforce_limits(conn: Connection, kind: str, keys: dict[str, str], at: dateti
             client_auth_attempts.c.key == key,
             client_auth_attempts.c.at > at - lim.window,
         )
-        if kind != "signup":
+        if kind not in COUNT_EVERY_ATTEMPT:
             q = q.where(client_auth_attempts.c.ok.is_(False))
         wait = retry_after(list(conn.execute(q).scalars()), lim, at)
         if wait is not None:
@@ -523,11 +532,18 @@ def invite_info(ctx: AppContext, token: str, ip: str) -> dict:
             record_attempt(conn, "invite", keys, False, at)
     if account is None:
         raise ServiceError(*INVITE_INVALID)
-    return {"email": account.email, "name": account.name, "company": account.company}
+    return {
+        "email": account.email,
+        "name": account.name,
+        "company": account.company,
+        # a sign-in link for an account with a password sets a new one
+        "has_password": account.password_hash is not None,
+    }
 
 
 def accept_invite(ctx: AppContext, token: str, body: InviteAcceptIn, ip: str, user_agent: str | None) -> dict:
-    """Set the account's password from an invitation link and sign in. Every open link of the account is spent."""
+    """Set the account's password from an invitation or sign-in link and sign in. Every open link of the account is
+    spent, and every earlier session of the account signs out, so a new password starts afresh everywhere."""
     keys = _keys("invite", None, ip)
     at = now()
     with tx(ctx.engine) as conn:
@@ -554,11 +570,48 @@ def accept_invite(ctx: AppContext, token: str, body: InviteAcceptIn, ip: str, us
                 .where(client_invites.c.account_id == account.id, client_invites.c.used_at.is_(None))
                 .values(used_at=at)
             )
+            conn.execute(
+                update(client_sessions)
+                .where(client_sessions.c.account_id == account.id, client_sessions.c.revoked_at.is_(None))
+                .values(revoked_at=at)
+            )
             record_attempt(conn, "invite", keys, True, at)
             result = _signed_in(conn, account.id, ip, user_agent)
     if invite is None:  # spent by a second click a moment ago
         raise ServiceError(*INVITE_INVALID)
     return result
+
+
+def password_help(ctx: AppContext, body: PasswordHelpIn, ip: str) -> dict:
+    """A client who forgot their password asks for a new sign-in link. The answer is the same whether or not an
+    account uses the address, so the form tells nobody which addresses have accounts. One open request per address
+    is kept; RamSpan sends the link to the account's email."""
+    keys = _keys("help", body.email, ip)
+    at = now()
+    with tx(ctx.engine) as conn:
+        enforce_limits(conn, "help", keys, at)
+        record_attempt(conn, "help", keys, True, at)
+        account = _live_account(conn, body.email)
+        waiting = conn.execute(
+            select(client_help_requests.c.id)
+            .where(
+                func.lower(client_help_requests.c.email) == email_key(body.email),
+                client_help_requests.c.kind == "password",
+                client_help_requests.c.handled_at.is_(None),
+            )
+            .limit(1)
+        ).first()
+        if waiting is None:
+            conn.execute(
+                client_help_requests.insert().values(
+                    id=new_id("hlp"),
+                    email=body.email,
+                    account_id=account.id if account is not None else None,
+                    kind="password",
+                    created_at=at,
+                )
+            )
+    return {"ok": True}
 
 
 # --- profile requests ----------------------------------------------------------------------------------------
