@@ -11,6 +11,7 @@ import {
   RocketIcon,
   SparkIcon,
 } from "@/components/portal/icons";
+import { EstimateCard } from "@/components/portal/estimate-card";
 import { CapacityBars } from "@/components/portal/live-profile";
 import { Panel, PortalHeader, PortalPage, SectionTitle } from "@/components/portal/page";
 import { MatchBadge, MiniStepper, RequestStatusPill } from "@/components/portal/status";
@@ -146,11 +147,10 @@ export function PortalDashboard({
             )}
           </Panel>
         )}
-        {profile && (
-          <div className="order-3 lg:order-none lg:col-start-2 lg:row-start-2">
-            <LiveProfilePanel profile={profile} />
-          </div>
-        )}
+        <div className="order-3 grid gap-8 lg:order-none lg:col-start-2 lg:row-start-2">
+          {profile && <LiveProfilePanel profile={profile} />}
+          <EstimateCard profile={profile} />
+        </div>
       </div>
     </PortalPage>
   );
