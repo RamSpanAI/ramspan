@@ -230,9 +230,19 @@ export function ZonePicker({
           onKeyDown={onKeyDown}
           className="h-9 w-full min-w-0 cursor-pointer truncate rounded-[8px] border border-line-strong bg-surface pl-8 pr-7 text-[13px] text-text placeholder:text-faint hover:border-text/35 focus:cursor-text focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent-quiet"
         />
-        <span aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted">
-          ▾
-        </span>
+        <svg
+          aria-hidden
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
       </div>
       {open && (
         <div
