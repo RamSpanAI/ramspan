@@ -1,0 +1,88 @@
+"""The client portal's routes. ramspan.com's servers call them for a client: the session token arrives in
+x-ramspan-client-session and the client's own address in x-ramspan-client-ip."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Request
+
+from ..services import clients
+from ..services.context import AppContext
+from .deps import get_ctx
+
+router = APIRouter(prefix="/v1/client", tags=["client"])
+
+SESSION_HEADER = "x-ramspan-client-session"
+IP_HEADER = "x-ramspan-client-ip"
+
+
+def client_ip(request: Request) -> str:
+    """The client's address as the site's server saw it (the first entry when it sends a list)."""
+    sent = (request.headers.get(IP_HEADER) or "").split(",")[0].strip()
+    return (sent or (request.client.host if request.client else "") or "unknown")[:64]
+
+
+def user_agent(request: Request) -> str | None:
+    return (request.headers.get("user-agent") or "")[:300] or None
+
+
+def session_token(request: Request) -> str | None:
+    return request.headers.get(SESSION_HEADER) or None
+
+
+def signed_in(request: Request, ctx: AppContext = Depends(get_ctx)) -> clients.Client:
+    return clients.client_for_session(ctx, session_token(request))
+
+
+# --- account -------------------------------------------------------------------------------------------------
+
+
+@router.post("/signup", status_code=201)
+def signup(body: clients.SignupIn, request: Request, ctx: AppContext = Depends(get_ctx)) -> dict:
+    """Open an account and sign in: {session, account}."""
+    return clients.signup(ctx, body, client_ip(request), user_agent(request))
+
+
+@router.post("/signin")
+def signin(body: clients.SigninIn, request: Request, ctx: AppContext = Depends(get_ctx)) -> dict:
+    return clients.signin(ctx, body, client_ip(request), user_agent(request))
+
+
+@router.post("/signout")
+def signout(request: Request, ctx: AppContext = Depends(get_ctx)) -> dict:
+    return clients.signout(ctx, session_token(request))
+
+
+@router.get("/me")
+def me(ctx: AppContext = Depends(get_ctx), client: clients.Client = Depends(signed_in)) -> dict:
+    return clients.me(ctx, client)
+
+
+@router.post("/me")
+def update_me(
+    body: clients.ProfileIn, ctx: AppContext = Depends(get_ctx), client: clients.Client = Depends(signed_in)
+) -> dict:
+    return clients.update_me(ctx, client, body)
+
+
+@router.post("/me/password")
+def change_password(
+    body: clients.PasswordChangeIn,
+    request: Request,
+    ctx: AppContext = Depends(get_ctx),
+    client: clients.Client = Depends(signed_in),
+) -> dict:
+    """A new password; every other session of the account signs out."""
+    return clients.change_password(ctx, client, body, client_ip(request))
+
+
+@router.get("/invites/{token}")
+def invite(token: str, request: Request, ctx: AppContext = Depends(get_ctx)) -> dict:
+    return clients.invite_info(ctx, token, client_ip(request))
+
+
+@router.post("/invites/{token}/accept")
+def accept_invite(
+    token: str, body: clients.InviteAcceptIn, request: Request, ctx: AppContext = Depends(get_ctx)
+) -> dict:
+    """Choose a password from an invitation link and sign in: {session, account}."""
+    return clients.accept_invite(ctx, token, body, client_ip(request), user_agent(request))
