@@ -21,6 +21,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -498,3 +499,169 @@ audit_events = Table(
     Column("hash", String(64), nullable=False, unique=True),
 )
 Index("ix_audit_subject", audit_events.c.subject_type, audit_events.c.subject_id, audit_events.c.id)
+
+
+# -- clients --------------------------------------------------------------------------------------------------------
+# Companies that serve models on their own GPUs and ask for a profile of their setup. They sign in on the site with
+# an email address and a password; the site's servers call the API for them through the client door.
+REQUEST_STATES = (
+    "submitted",
+    "in_review",
+    "accepted",
+    "live",
+    "improved",
+    "deployed",
+    "declined",
+    "withdrawn",
+)
+BOOKING_STATES = ("booked", "cancelled", "done", "no_show")
+
+client_accounts = Table(
+    "client_accounts",
+    metadata,
+    Column("id", String(40), primary_key=True),
+    Column("email", String(254), nullable=False),
+    Column("name", String(120), nullable=False),
+    Column("company", String(160), nullable=False),
+    Column("job_title", String(120)),
+    Column("phone", String(40)),
+    Column("password_hash", Text),  # empty for an account the team opened until its owner sets a password
+    Column("source", String(10), nullable=False, server_default=text("'signup'")),
+    ts("confirmed_at"),  # a confirmed client
+    ts("disabled_at"),
+    ts("deleted_at"),
+    ts("created_at", False, True),
+    ts("updated_at", False, True),
+    ts("last_signin_at"),
+    CheckConstraint("source in ('signup','team')", name="source"),
+)
+Index(
+    "uq_client_accounts_email_live",
+    func.lower(client_accounts.c.email),
+    unique=True,
+    postgresql_where=text("deleted_at is null"),
+)
+
+client_sessions = Table(
+    "client_sessions",
+    metadata,
+    Column("token_hash", String(64), primary_key=True),
+    Column("account_id", String(40), ForeignKey("client_accounts.id", ondelete="CASCADE"), nullable=False),
+    ts("created_at", False, True),
+    ts("expires_at", False),
+    ts("last_seen_at"),
+    ts("revoked_at"),
+    Column("ip", String(64)),
+    Column("user_agent", String(300)),
+)
+Index("ix_client_sessions_account", client_sessions.c.account_id)
+
+client_invites = Table(
+    "client_invites",
+    metadata,
+    Column("token_hash", String(64), primary_key=True),
+    Column("account_id", String(40), ForeignKey("client_accounts.id", ondelete="CASCADE"), nullable=False),
+    Column("created_by", String(120), nullable=False),
+    ts("created_at", False, True),
+    ts("expires_at", False),
+    ts("used_at"),
+)
+
+client_auth_attempts = Table(
+    "client_auth_attempts",
+    metadata,
+    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    Column("kind", String(20), nullable=False),
+    Column("key", String(300), nullable=False),
+    Column("ok", Boolean, nullable=False),
+    ts("at", False, True),
+)
+Index(
+    "ix_client_auth_attempts_key",
+    client_auth_attempts.c.kind,
+    client_auth_attempts.c.key,
+    client_auth_attempts.c.at,
+)
+
+profile_requests = Table(
+    "profile_requests",
+    metadata,
+    Column("id", String(40), primary_key=True),
+    Column("account_id", String(40), ForeignKey("client_accounts.id", ondelete="CASCADE"), nullable=False),
+    Column("status", String(20), nullable=False, server_default=text("'submitted'")),
+    # GPU, model, engine, traffic and goals, as the client described them
+    Column("setup", JSONB, nullable=False),
+    Column("notes", Text),
+    Column("matched_profile_id", String(120)),  # a running profile the setup matches, found when it is sent
+    Column("profile_id", String(120)),  # the profile the team set up or chose for it
+    ts("created_at", False, True),
+    ts("updated_at", False, True),
+    ts("decided_at"),
+    CheckConstraint(f"status in {REQUEST_STATES}", name="status"),
+)
+Index("ix_profile_requests_account", profile_requests.c.account_id, profile_requests.c.created_at)
+Index("ix_profile_requests_status", profile_requests.c.status, profile_requests.c.created_at)
+
+profile_request_events = Table(
+    "profile_request_events",
+    metadata,
+    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    Column("request_id", String(40), ForeignKey("profile_requests.id", ondelete="CASCADE"), nullable=False),
+    ts("at", False, True),
+    Column("status", String(20), nullable=False),
+    Column("actor_kind", String(10), nullable=False),
+    Column("actor_name", String(120)),
+    Column("message", Text),  # shown to the client
+    CheckConstraint("actor_kind in ('client','team','system')", name="actor_kind"),
+)
+Index("ix_profile_request_events_request", profile_request_events.c.request_id, profile_request_events.c.id)
+
+# Calls with the team. One team calendar: one call per slot. Open hours are weekly windows in the team's time zone.
+booking_settings = Table(
+    "booking_settings",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("timezone", String(64), nullable=False, server_default=text("'UTC'")),
+    Column("slot_minutes", Integer, nullable=False, server_default=text("30")),
+    Column("min_notice_hours", Integer, nullable=False, server_default=text("12")),
+    Column("horizon_days", Integer, nullable=False, server_default=text("21")),
+    Column("meeting_link", Text),
+    Column("windows", JSONB, nullable=False, server_default=text("'[]'::jsonb")),  # [{weekday, start, end}]
+    ts("updated_at", False, True),
+    Column("updated_by", String(120)),
+    CheckConstraint("id = 1", name="single_row"),
+)
+
+booking_blocks = Table(
+    "booking_blocks",
+    metadata,
+    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    ts("starts_at", False),
+    ts("ends_at", False),
+    Column("reason", String(200)),
+    Column("created_by", String(120)),
+    ts("created_at", False, True),
+)
+
+bookings = Table(
+    "bookings",
+    metadata,
+    Column("id", String(40), primary_key=True),
+    Column("account_id", String(40), ForeignKey("client_accounts.id", ondelete="CASCADE"), nullable=False),
+    Column("request_id", String(40), ForeignKey("profile_requests.id", ondelete="SET NULL")),
+    ts("starts_at", False),
+    ts("ends_at", False),
+    Column("status", String(12), nullable=False, server_default=text("'booked'")),
+    Column("topic", String(300)),
+    Column("client_timezone", String(64)),
+    Column("meeting_link", Text),
+    Column("host_name", String(120)),
+    Column("cancelled_by", String(10)),
+    Column("cancel_reason", String(500)),
+    ts("created_at", False, True),
+    ts("updated_at", False, True),
+    ts("cancelled_at"),
+    CheckConstraint(f"status in {BOOKING_STATES}", name="status"),
+)
+Index("uq_bookings_slot", bookings.c.starts_at, unique=True, postgresql_where=text("status = 'booked'"))
+Index("ix_bookings_account", bookings.c.account_id, bookings.c.starts_at)
