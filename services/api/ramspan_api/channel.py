@@ -19,6 +19,7 @@ PUBLIC_DENY = (
     "/docs",
     "/redoc",
     "/openapi.json",
+    "/v1/client/",
 )
 
 
@@ -41,6 +42,12 @@ MINER_ALLOWED = (
 )
 
 
+# The client door: ramspan.com's servers call the client portal's routes for signed-in clients, with the proxy
+# key. The proxy stamps those requests "client", and the API serves that door the portal's routes alone.
+CLIENT_CHANNEL = "client"
+CLIENT_PREFIX = "/v1/client/"
+
+
 def channel(request: Request) -> str | None:
     return request.headers.get(PUBLIC_CHANNEL_HEADER)
 
@@ -48,7 +55,7 @@ def channel(request: Request) -> str | None:
 def is_public(request: Request) -> bool:
     """Through the public proxy as a reader. An unknown stamp is treated the same way: fail closed."""
     c = channel(request)
-    return c is not None and c != MINER_CHANNEL
+    return c is not None and c not in (MINER_CHANNEL, CLIENT_CHANNEL)
 
 
 def miner_door_allows(method: str, path: str) -> bool:
@@ -57,3 +64,7 @@ def miner_door_allows(method: str, path: str) -> bool:
         method == m and (path == p or (p.endswith("/") and path.startswith(p) and ".." not in path))
         for m, p in MINER_ALLOWED
     )
+
+
+def client_door_allows(method: str, path: str) -> bool:
+    return method in ("GET", "HEAD", "POST") and path.startswith(CLIENT_PREFIX) and ".." not in path

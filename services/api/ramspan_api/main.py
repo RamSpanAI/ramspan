@@ -6,12 +6,23 @@ import logging
 import os
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .channel import MINER_CHANNEL, PUBLIC_DENY, PUBLIC_METHODS, channel, is_public, miner_door_allows
+from .channel import (
+    CLIENT_CHANNEL,
+    MINER_CHANNEL,
+    PUBLIC_DENY,
+    PUBLIC_METHODS,
+    channel,
+    client_door_allows,
+    is_public,
+    miner_door_allows,
+)
 from .config import load_settings
-from .routes import demo, miner, public_routes, validator_routes, worker_routes
+from .routes import client_routes, demo, miner, public_routes, validator_routes, worker_routes
 from .services.context import AppContext, ArtifactStore, ServiceError
 from .signing import ServiceSigner
 from .store.db import is_contention, make_engine, new_id
@@ -43,6 +54,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
             {"name": "validator"},
             {"name": "worker"},
             {"name": "demo"},
+            {"name": "client"},
         ],
     )
     app.state.ctx = ctx
@@ -74,6 +86,16 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
                 },
                 status_code=403,
             )
+        if channel(request) == CLIENT_CHANNEL and not client_door_allows(request.method, path):
+            return JSONResponse(
+                {
+                    "error": {
+                        "code": "not_on_client_door",
+                        "message": "The client door serves the client portal's routes only.",
+                    }
+                },
+                status_code=403,
+            )
         if is_public(request) and (request.method not in PUBLIC_METHODS or path.startswith(PUBLIC_DENY)):
             return JSONResponse(
                 {
@@ -98,7 +120,35 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
 
     @app.exception_handler(ServiceError)
     async def service_error(_: Request, exc: ServiceError):
-        return JSONResponse({"error": {"code": exc.code, "message": exc.message}}, status_code=exc.status)
+        retry = exc.extra.get("retry_after_s")
+        return JSONResponse(
+            {"error": {"code": exc.code, "message": exc.message, **exc.extra}},
+            status_code=exc.status,
+            headers={"Retry-After": str(retry)} if retry else None,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(request: Request, exc: RequestValidationError):
+        """The client portal's routes answer a malformed request in the usual error shape, naming each field to
+        correct; the other routes keep FastAPI's own answer."""
+        if not request.url.path.startswith("/v1/client/"):
+            return await request_validation_exception_handler(request, exc)
+        fields = [
+            {
+                "field": ".".join(str(p) for p in e.get("loc", ()) if p not in ("body", "query", "path")),
+                "message": str(e.get("msg", "")).removeprefix("Value error, "),
+            }
+            for e in exc.errors()
+        ]
+        first = fields[0] if fields else {"field": "", "message": "check the request"}
+        message = (
+            f"Please check {first['field']}: {first['message']}."
+            if first["field"]
+            else "Please send a JSON body."
+        )
+        return JSONResponse(
+            {"error": {"code": "invalid_input", "message": message, "fields": fields}}, status_code=422
+        )
 
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception):
@@ -134,6 +184,7 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
         worker_routes.router,
         validator_routes.router,
         demo.router,
+        client_routes.router,
     ):
         app.include_router(router)
     return app

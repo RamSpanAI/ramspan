@@ -32,9 +32,11 @@ WORKER_HEARTBEAT_FRESH_S = 120
 class ServiceError(Exception):
     """User-facing, safe error with a stable code."""
 
-    def __init__(self, code: str, message: str, status: int = 400) -> None:
+    def __init__(self, code: str, message: str, status: int = 400, **extra) -> None:
         super().__init__(message)
         self.code, self.message, self.status = code, message, status
+        # further safe details for the caller, e.g. retry_after_s or the fields to correct
+        self.extra = extra
 
 
 class ArtifactStore:
