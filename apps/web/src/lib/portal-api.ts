@@ -27,10 +27,21 @@ export class PortalError extends Error {
     public status: number,
     public code: string,
     message: string,
+    /** invalid_input: field name → message, from the API's fields list. */
+    public fields?: Record<string, string>,
+    /** too_many_attempts: seconds until the next try. */
+    public retryAfter?: number,
   ) {
     super(message);
   }
 }
+
+type ApiErrorBody = {
+  code?: string;
+  message?: string;
+  fields?: { field: string; message: string }[];
+  retry_after_s?: number;
+};
 
 export async function sessionToken(): Promise<string | null> {
   return (await cookies()).get(SESSION_COOKIE)?.value ?? null;
@@ -50,6 +61,8 @@ async function forwarded(): Promise<Record<string, string>> {
 type CallOptions = { body?: unknown; session?: boolean | string };
 
 export async function clientApi<T>(method: "GET" | "POST", path: string, opts: CallOptions = {}): Promise<T> {
+  // Only these headers go to the API. In particular no Origin header: the API refuses browser origins on
+  // the client door, and these calls come from the site's server.
   const h: Record<string, string> = { accept: "application/json", ...(await forwarded()) };
   if (process.env.RAMSPAN_PROXY_KEY) h["x-ramspan-proxy-key"] = process.env.RAMSPAN_PROXY_KEY;
   const token = typeof opts.session === "string" ? opts.session : opts.session === false ? null : await sessionToken();
@@ -68,14 +81,27 @@ export async function clientApi<T>(method: "GET" | "POST", path: string, opts: C
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const e = (data as { error?: { code?: string; message?: string } }).error;
+    const e = (data as { error?: ApiErrorBody }).error;
+    const fields = e?.fields?.length
+      ? Object.fromEntries(e.fields.map((f) => [f.field.split(".").pop() ?? f.field, sentence(f.message)]))
+      : undefined;
     throw new PortalError(
       res.status,
       e?.code ?? (res.status >= 500 ? "unreachable" : "error"),
       e?.message ?? "The client service is taking a moment to answer. Try again shortly.",
+      fields,
+      typeof e?.retry_after_s === "number" ? e.retry_after_s : undefined,
     );
   }
   return data as T;
+}
+
+/** "enter a valid email address" → "Enter a valid email address." */
+function sentence(text: string): string {
+  const t = text.trim();
+  if (!t) return t;
+  const s = t[0].toUpperCase() + t.slice(1);
+  return /[.!?]$/.test(s) ? s : `${s}.`;
 }
 
 /* ── Session ─────────────────────────────────────────────────────────────────────────────────────── */
@@ -107,24 +133,46 @@ export const currentAccount = cache(async (): Promise<Account | null> => {
   }
 });
 
+/** The way out when the API says the session is over: a route handler clears the cookie, then shows sign-in. */
+export function sessionEndedPath(next: string, reason: "ended" | "paused" = "ended"): string {
+  return `/portal/session/end?next=${encodeURIComponent(next)}&reason=${reason}`;
+}
+
 /** For pages that need a client: sends everyone else to sign in, then back here. */
 export async function requireAccount(next: string): Promise<Account> {
   const account = await currentAccount();
   if (!account) {
-    const ended = (await sessionToken()) ? "&ended=1" : "";
-    redirect(`/portal/signin?next=${encodeURIComponent(next)}${ended}`);
+    if (await sessionToken()) {
+      const state = await accountState();
+      if (state) redirect(sessionEndedPath(next, state));
+      // the service did not answer: keep the session and let the portal's error page offer a retry
+      throw new PortalError(503, "unreachable", "The client service is taking a moment to answer.");
+    }
+    redirect(`/portal/signin?next=${encodeURIComponent(next)}`);
   }
   return account;
 }
 
-/** Reads that end in a sign-in page when the session has ended in the meantime. */
+/** Why a stored session no longer opens the portal: on hold, or simply over. */
+const accountState = cache(async (): Promise<"paused" | "ended" | null> => {
+  try {
+    await clientApi("GET", "/me");
+    return null;
+  } catch (e) {
+    if (e instanceof PortalError && e.code === "account_disabled") return "paused";
+    if (e instanceof PortalError && e.code === "signed_out") return "ended";
+    return null;
+  }
+});
+
+/** Reads that end in a sign-in page when the session has ended in the meantime. Only signed_out ends a
+ *  session; account_disabled means the account is on hold. */
 async function signedIn<T>(next: string, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {
-    if (e instanceof PortalError && (e.code === "signed_out" || e.code === "account_disabled")) {
-      redirect(`/portal/signin?next=${encodeURIComponent(next)}&ended=1`);
-    }
+    if (e instanceof PortalError && e.code === "signed_out") redirect(sessionEndedPath(next, "ended"));
+    if (e instanceof PortalError && e.code === "account_disabled") redirect(sessionEndedPath(next, "paused"));
     throw e;
   }
 }
@@ -159,9 +207,10 @@ export async function listBookings(next = "/portal/calls"): Promise<Booking[]> {
   return signedIn(next, async () => (await clientApi<{ bookings: Booking[] }>("GET", "/bookings")).bookings);
 }
 
-export async function getSlots(days: number): Promise<{ settings: BookingSettings; slots: Slot[] }> {
+/** Open call times from today across the calendar's whole horizon (the API's default). */
+export async function getSlots(): Promise<{ settings: BookingSettings; slots: Slot[] }> {
   const from = new Date().toISOString().slice(0, 10);
-  return clientApi("GET", `/booking?from=${from}&days=${days}`, { session: false });
+  return clientApi("GET", `/booking?from=${from}`, { session: false });
 }
 
 export async function getInvite(token: string): Promise<{ email: string; name: string; company: string } | null> {
