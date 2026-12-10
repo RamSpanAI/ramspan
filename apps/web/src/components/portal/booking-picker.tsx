@@ -9,6 +9,7 @@ import {
   CallWhen,
   clock,
   dayLong,
+  dayShort,
   fmt,
   useTimeZone,
   zoneCity,
@@ -18,7 +19,7 @@ import type { Booking, BookingSettings, Slot } from "@/lib/portal-types";
 import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 
 const dayKey = (iso: string, tz: string) => fmt(iso, tz, { year: "numeric", month: "2-digit", day: "2-digit" });
 
@@ -71,6 +72,15 @@ export function BookingPicker({
   const [pending, start] = useTransition();
   const router = useRouter();
   const [taken, setTaken] = useState<string[]>([]);
+  const summary = useRef<HTMLElement>(null);
+  const [summaryInView, setSummaryInView] = useState(false);
+  useEffect(() => {
+    const el = summary.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setSummaryInView(entry.isIntersecting), { threshold: 0.2 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [booked]);
 
   const open = useMemo(() => slots.filter((s) => !taken.includes(s.starts_at)), [slots, taken]);
   const days = useMemo(() => {
@@ -278,8 +288,9 @@ export function BookingPicker({
       </section>
 
       <aside
+        ref={summary}
         aria-labelledby="summary-title"
-        className="rounded-[var(--radius-card)] border border-line bg-surface lg:sticky lg:top-24"
+        className="scroll-mt-24 rounded-[var(--radius-card)] border border-line bg-surface lg:sticky lg:top-24"
         style={{ boxShadow: "var(--shadow)" }}
       >
         <div className="border-b border-line px-6 py-5">
@@ -290,7 +301,7 @@ export function BookingPicker({
             {chosen ? (
               <CallWhen start={chosen.starts_at} end={chosen.ends_at} variant="stack" />
             ) : (
-              <p className="text-[15px] text-muted">Choose a day and a time on the left.</p>
+              <p className="text-[15px] text-muted">Choose a day and a time.</p>
             )}
           </div>
           <ul className="mt-4 space-y-1.5 text-[13px] text-muted">
@@ -368,6 +379,30 @@ export function BookingPicker({
           </p>
         </div>
       </aside>
+
+      {/* phones: the chosen time and a way to the confirm step, until the summary is on screen */}
+      {chosen && !summaryInView && (
+        <div
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-5 py-3 backdrop-blur lg:hidden"
+          style={{ boxShadow: "var(--shadow-lift)" }}
+        >
+          <div className="mx-auto flex max-w-[600px] items-center justify-between gap-3">
+            <p className="min-w-0 text-[14px] leading-snug" suppressHydrationWarning>
+              <span className="block truncate font-semibold text-text">{dayShort(chosen.starts_at, tz)}</span>
+              <span className="num font-mono text-[13px] text-muted">
+                {clock(chosen.starts_at, tz)}–{clock(chosen.ends_at, tz)}
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={() => summary.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className={btn({ variant: "primary" })}
+            >
+              Continue <ArrowRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
