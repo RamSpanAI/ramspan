@@ -135,7 +135,7 @@ export function AddToCalendar({
   const event = useMemo(() => clientCallEvent(call, requestTitle), [call, requestTitle]);
   const upwards = useRef(false);
 
-  /** Places the menu under the button. `opening`: when it does not fit below, the page scrolls up to make room,
+  /** Places the menu under the button. `opening`: when it does not fit below, the page scrolls up to make space,
    *  so the menu never covers what the client is looking at; only at the very end of a page does it open upwards. */
   const position = useCallback(
     (opening = false) => {
@@ -150,9 +150,9 @@ export function AddToCalendar({
       const height = menu.current?.offsetHeight ?? 260;
       if (opening) {
         const short = r.bottom + 8 + height + 12 - vh;
-        const room = document.documentElement.scrollHeight - window.scrollY - vh;
+        const space = document.documentElement.scrollHeight - window.scrollY - vh;
         upwards.current = false;
-        if (short > 0 && room >= short) {
+        if (short > 0 && space >= short) {
           window.scrollBy({ top: short, behavior: "instant" });
           r = b.getBoundingClientRect();
         } else if (short > 0) upwards.current = r.top - 8 - height > 12;
