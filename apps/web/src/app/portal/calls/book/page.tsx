@@ -21,7 +21,7 @@ export default async function BookPage({
       : "";
   const here = `/portal/calls/book${query}`;
   await requireAccount(here);
-  const data = await attempt(Promise.all([getSlots(60), listBookings(here), listRequests(here)]));
+  const data = await attempt(Promise.all([getSlots(), listBookings(here), listRequests(here)]));
   if (!data) return <ServiceState retry={here} />;
   const [booking, bookings, requests] = data;
   const slots = withinDays(booking.slots, Math.max(1, booking.settings.horizon_days) + 1);

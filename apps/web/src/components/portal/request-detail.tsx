@@ -101,11 +101,11 @@ export function RequestDetailView({
           {r.status === "declined" ? (
             <span>
               <span className="font-semibold text-text">This request is closed.</span>{" "}
-              {declineNote ?? "The team left a note in the messages below."}
+              {r.status_note ?? declineNote ?? "The team left a note in the messages below."}
             </span>
           ) : r.status === "withdrawn" ? (
             <span>
-              {STATUS_MESSAGE.withdrawn}{" "}
+              {r.status_note ?? STATUS_MESSAGE.withdrawn}{" "}
               <Link href="/portal/requests/new" className="link">
                 Start a new request
               </Link>{" "}
@@ -113,7 +113,7 @@ export function RequestDetailView({
             </span>
           ) : (
             <span>
-              <span className="font-semibold">{r.status_label}.</span> {STATUS_MESSAGE[r.status]}
+              <span className="font-semibold">{r.status_label}.</span> {r.status_note ?? STATUS_MESSAGE[r.status]}
             </span>
           )}
         </div>
@@ -323,10 +323,12 @@ function DeployPanel({ deploy, profile }: { deploy: DeploySteps; profile: Profil
           <ShieldIcon size={16} className="mt-px shrink-0 text-ok" />
           <span>{deploy.note}</span>
         </p>
-        <span className="flex items-center gap-1">
-          <a href={deploy.patch_url} className={btn({ variant: "quiet", size: "sm" })} target="_blank" rel="noreferrer">
-            Patch <ExternalIcon size={13} />
-          </a>
+        <span className="flex flex-wrap items-center gap-1">
+          {(deploy.patch_urls?.length ? deploy.patch_urls : [deploy.patch_url]).map((url, i, all) => (
+            <a key={url} href={url} className={btn({ variant: "quiet", size: "sm" })} target="_blank" rel="noreferrer">
+              {all.length > 1 ? `Patch ${i + 1}` : "Patch"} <ExternalIcon size={13} />
+            </a>
+          ))}
           <CopyButton value={deploy.patch_url} label="Copy link" />
         </span>
       </div>

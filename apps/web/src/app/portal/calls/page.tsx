@@ -93,7 +93,11 @@ export default async function CallsPage() {
                     </p>
                   </div>
                   <Pill tone={PAST[b.status].tone} dot>
-                    {PAST[b.status].label}
+                    {b.status === "cancelled" && b.cancelled_by === "client"
+                      ? "You cancelled"
+                      : b.status === "cancelled" && b.cancelled_by === "team"
+                        ? "Cancelled by the team"
+                        : PAST[b.status].label}
                   </Pill>
                 </li>
               ))}
