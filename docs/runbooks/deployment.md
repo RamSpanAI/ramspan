@@ -30,6 +30,11 @@ what follows is the procedure to review before asking for it.
   deployment steps link the champion's code under it (`/v1/champions/<version>/artifact`).
 - Client portal: the API door's `location ^~ /v1/client/` (`infra/nginx/ramspan-api.conf`) needs the proxy key and
   stamps requests `X-RamSpan-Channel: client`; reload nginx after adding it (`nginx -t && systemctl reload nginx`).
+- Client emails (Resend): `RAMSPAN_EMAIL_KEY_FILE` names a root-only file holding the API key on one line. Unset,
+  email is off and a forgotten password waits for the team as a help request. Set but unreadable, the API does not
+  start. The sender is `RamSpan <team@ramspan.com>` (code default; `RAMSPAN_EMAIL_FROM` changes it, but leave
+  values with `<…>` out of env files that scripts source). `RAMSPAN_EMAIL_REPLY_TO` takes a plain address such as
+  `hello@ramspan.com`; empty, replies go to the sender. `GET /v1/client/options` answers `email.on`.
 - Worker: `RAMSPAN_WORKER_ID` and the provider variables. A local worker also signs with
   `RAMSPAN_WORKER_KEY_URI` (a development key). A remote GPU worker uses its door: the API reads
   `RAMSPAN_WORKER_DOOR_KEY_FILE`, and the worker door (`infra/nginx/ramspan-worker-door.conf`) adds the same
