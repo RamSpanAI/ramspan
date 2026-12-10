@@ -3,18 +3,9 @@
 import { bookCallAction } from "@/app/portal/actions";
 import { btn } from "@/components/portal/button";
 import { Field, FormAlert, inputClass, Spinner, TextArea } from "@/components/portal/form";
+import { AddToCalendar, CalendarNote } from "@/components/portal/add-to-calendar";
 import { ArrowRight, CalendarIcon, CheckIcon, ClockIcon, GlobeIcon, VideoIcon } from "@/components/portal/icons";
-import {
-  AddToCalendar,
-  CallWhen,
-  clock,
-  dayLong,
-  dayShort,
-  fmt,
-  useTimeZone,
-  zoneCity,
-  zoneShort,
-} from "@/components/portal/time";
+import { CallWhen, clock, dayLong, dayShort, fmt, useTimeZone, zoneCity, zoneShort } from "@/components/portal/time";
 import type { Booking, BookingSettings, Slot } from "@/lib/portal-types";
 import clsx from "clsx";
 import Link from "next/link";
@@ -31,6 +22,7 @@ export function BookingPicker({
   initialRequest,
   reschedule,
   upcomingCount,
+  requestTitles,
 }: {
   slots: Slot[];
   settings: BookingSettings;
@@ -38,6 +30,8 @@ export function BookingPicker({
   initialRequest?: string;
   reschedule?: Booking;
   upcomingCount: number;
+  /** Every request's title by id, for the calendar entries. */
+  requestTitles: Record<string, string>;
 }) {
   const detected = useTimeZone();
   const [chosenTz, setTz] = useState<string | null>(null);
@@ -117,7 +111,14 @@ export function BookingPicker({
     });
   };
 
-  if (booked) return <Booked booking={booked} moved={Boolean(reschedule)} />;
+  if (booked)
+    return (
+      <Booked
+        booking={booked}
+        moved={Boolean(reschedule)}
+        requestTitle={booked.request_id ? requestTitles[booked.request_id] : null}
+      />
+    );
 
   if (!days.length) {
     return (
@@ -374,7 +375,7 @@ export function BookingPicker({
   );
 }
 
-function Booked({ booking, moved }: { booking: Booking; moved: boolean }) {
+function Booked({ booking, moved, requestTitle }: { booking: Booking; moved: boolean; requestTitle?: string | null }) {
   const tz = useTimeZone();
   return (
     <div
@@ -402,11 +403,16 @@ function Booked({ booking, moved }: { booking: Booking; moved: boolean }) {
         </p>
         {booking.topic && <p className="relative mx-auto mt-4 max-w-md text-[14.5px] text-muted">“{booking.topic}”</p>}
         <div className="relative mt-8 flex flex-wrap justify-center gap-3">
-          <AddToCalendar call={booking} size="lg" variant="primary" />
+          <AddToCalendar call={booking} requestTitle={requestTitle} size="lg" variant="primary" align="center" />
           <Link href="/portal/calls" className={btn({ variant: "secondary", size: "lg" })}>
             View your calls
           </Link>
         </div>
+        {moved && (
+          <CalendarNote className="relative mx-auto mt-5 max-w-md text-left">
+            Already in your calendar? Add the call again so it shows the new time.
+          </CalendarNote>
+        )}
       </div>
       <div className="border-t border-line bg-surface-2/60 px-6 py-4 text-[13.5px] text-muted sm:px-10">
         {booking.meeting_link ? (
@@ -415,7 +421,7 @@ function Booked({ booking, moved }: { booking: Booking; moved: boolean }) {
             <a href={booking.meeting_link} className="link break-all" target="_blank" rel="noreferrer">
               {booking.meeting_link}
             </a>
-            . The link is also in your calendar file and on your calls page.
+            . The link is also in the calendar entry and on your calls page.
           </>
         ) : (
           "The join link appears on your calls page before the call."
