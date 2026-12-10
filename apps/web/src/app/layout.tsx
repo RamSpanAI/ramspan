@@ -2,6 +2,7 @@ import "./globals.css";
 import { SiteFooter } from "@/components/footer";
 import { TopNav } from "@/components/shell";
 import { PreviewProvider } from "@/components/preview";
+import { currentAccount } from "@/lib/portal-api";
 import { isPreview } from "@/lib/preview";
 import { chainLabel, evaluatesOnH100, type RunMeta } from "@/lib/run-mode";
 import { apiGetOrNull, snapshotTakenAt } from "@/lib/server-api";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const meta = await apiGetOrNull<RunMeta>("/v1/meta");
+  const [meta, account] = await Promise.all([apiGetOrNull<RunMeta>("/v1/meta"), currentAccount()]);
   const preview = { on: isPreview(), takenAt: snapshotTakenAt() };
   return (
     <html lang="en" data-theme="light" suppressHydrationWarning>
@@ -38,7 +39,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           Skip to content
         </a>
-        <TopNav />
+        <TopNav
+          account={account ? { name: account.name, email: account.email, company: account.company } : null}
+        />
         <main id="main" className="site-main flex-1">
           {meta === null && (
             <div className="full-bleed mx-auto mt-6 max-w-[1200px] px-5 sm:px-8">

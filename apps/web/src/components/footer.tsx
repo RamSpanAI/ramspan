@@ -23,6 +23,14 @@ const COLUMNS: {
     ],
   },
   {
+    title: "Clients",
+    links: [
+      { href: "/portal", label: "Client portal" },
+      { href: "/portal/signup", label: "Create an account" },
+      { href: "/portal/calls/book", label: "Book a call" },
+    ],
+  },
+  {
     title: "Learn",
     links: [
       { href: "/docs", label: "Documentation" },
@@ -54,7 +62,7 @@ export function SiteFooter({
             GPU types.
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
           {COLUMNS.map((col) => (
             <div key={col.title}>
               <p className="eyebrow">{col.title}</p>
