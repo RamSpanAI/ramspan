@@ -22,6 +22,10 @@ from ..store.schema import booking_blocks, booking_settings, bookings, profile_r
 from .clients import Client, iso
 from .context import AppContext, ServiceError
 
+# One lock for every write to the calendar, by a client or by RamSpan: the overlap check and the write that
+# follows it happen while no other booking can land. The one-call-per-slot index also guards calls that start
+# at the same instant; the lock covers calls of any start and length.
+CALENDAR_LOCK = "ramspan_booking_calendar"
 CHANGE_UNTIL = timedelta(hours=1)  # a call can be cancelled or moved until an hour before it starts
 MAX_UPCOMING = 2
 MAX_DAYS = 60
@@ -120,8 +124,11 @@ def slots(ctx: AppContext, start_day: date | None, days: int | None) -> dict:
         cal = calendar(conn)
         first = datetime.combine(start_day or at.date(), time(0), tzinfo=UTC)
         span = days if days is not None else min(MAX_DAYS, cal.horizon_days + 1)
-        end = first + timedelta(days=span)
-        found = open_slots(cal, first, end, at, busy_between(conn, first, end))
+        if first > at + timedelta(days=cal.horizon_days + 1):
+            found = []  # past the horizon
+        else:
+            end = first + timedelta(days=span)
+            found = open_slots(cal, first, end, at, busy_between(conn, first, end))
     return {
         "settings": {
             "timezone": cal.timezone,
@@ -134,10 +141,11 @@ def slots(ctx: AppContext, start_day: date | None, days: int | None) -> dict:
 
 
 def _slot_at(conn: Connection, cal: Calendar, starts_at: datetime, at: datetime, skip: str | None = None):
-    start, end = starts_at - timedelta(days=1), starts_at + timedelta(days=1)
-    for s, e in open_slots(cal, start, end, at, busy_between(conn, start, end, skip)):
-        if s == starts_at:
-            return s, e
+    if at < starts_at < at + timedelta(days=cal.horizon_days + 1):
+        start, end = starts_at - timedelta(days=1), starts_at + timedelta(days=1)
+        for s, e in open_slots(cal, start, end, at, busy_between(conn, start, end, skip)):
+            if s == starts_at:
+                return s, e
     raise ServiceError(
         "slot_unavailable", "That time is taken or outside the open hours. Please choose another slot.", 409
     )
@@ -166,7 +174,10 @@ class _StartsAt(BaseModel):
     def _with_zone(cls, v: datetime) -> datetime:
         if v.tzinfo is None:
             raise ValueError("give the time with its offset, e.g. 2026-12-14T15:00:00Z")
-        return v.astimezone(UTC)
+        try:
+            return v.astimezone(UTC)
+        except OverflowError as e:
+            raise ValueError("give a time within the booking horizon") from e
 
 
 class BookingIn(_StartsAt):
@@ -248,7 +259,7 @@ def create_booking(ctx: AppContext, client: Client, body: BookingIn) -> dict:
     at = now()
     try:
         with tx(ctx.engine) as conn:
-            advisory_lock(conn, f"client-bookings:{client.id}")
+            advisory_lock(conn, CALENDAR_LOCK)
             if body.request_id is not None:
                 owned = conn.execute(
                     select(profile_requests.c.id).where(
@@ -329,7 +340,7 @@ def reschedule_booking(ctx: AppContext, client: Client, booking_id: str, body: R
     at = now()
     try:
         with tx(ctx.engine) as conn:
-            advisory_lock(conn, f"client-bookings:{client.id}")
+            advisory_lock(conn, CALENDAR_LOCK)
             b = _booking_row(conn, client, booking_id, lock=True)
             _changeable(b, at)
             if body.starts_at != b.starts_at:
