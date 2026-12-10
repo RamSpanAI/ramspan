@@ -22,6 +22,7 @@ import {
   percent,
   problems,
   quantity,
+  requestHref,
   savedShare,
   toQuery,
   unitPrice,
@@ -304,4 +305,15 @@ test("a request's setup links to its estimate", () => {
     "/portal/estimate?gpu=h100_pcie&gpus=8&model=Qwen%2FQwen3.8-27B-FP8&engine=vllm&request=req_7k2m9q",
   );
   assert.equal(estimateHref({ ...setup, gpu: { model: "l4", count: 1 } }), "/portal/estimate?gpu=l4&model=Qwen%2FQwen3.8-27B-FP8&engine=vllm");
+});
+
+test("a setup to measure opens the request form with GPUs, model and engine, never the price", () => {
+  assert.equal(
+    requestHref({ ...SETUP, gpu: "l40s", count: "24", engine: "sglang", price: "1.80", currency: "EUR", hours: "487" }),
+    "/portal/requests/new?gpu=l40s&gpus=24&model=Qwen%2FQwen3.8-27B-FP8&engine=sglang&from=estimate",
+  );
+  assert.equal(
+    requestHref({ ...EMPTY_INPUT, gpu: "other", gpuOther: "RTX 4090", engine: "other", engineOther: "LMDeploy" }),
+    "/portal/requests/new?gpu=other&gpu_name=RTX+4090&engine=other&engine_name=LMDeploy&from=estimate",
+  );
 });
