@@ -16,9 +16,10 @@ results for your profile, get the steps to run the faster engine and book calls 
   and choose a password. Each link works once and for a limited time; ask us for a new one when it has expired.
 - **Sign in** with your email and password. After several wrong passwords in a row, sign-in pauses for a few
   minutes; the page says how long.
-- **Forgot your password?** Choose "Forgot password?" on the sign-in page and enter your email. We send a new
-  sign-in link to that email, usually within one working day. The link lets you choose a new password; every
-  other browser signed in to your account signs out.
+- **Forgot your password?** Choose "Forgot password?" on the sign-in page and enter your email. A link to choose
+  a new password arrives by email within a minute; it works once, for 60 minutes. Nothing in your inbox? Check
+  the spam folder. When an email can't reach you, we send you a sign-in link ourselves, usually within one working
+  day. A new password signs out every other browser signed in to your account.
 - **Your email address** is the one you sign in with. To change it, ask us on a call or by email.
 - **Account page:** change your name, company, job title and phone number, change your password (your other
   signed-in devices sign out) or sign out.
@@ -83,5 +84,9 @@ Book a 30-minute call from the portal: pick a day and a time shown in your own t
 if you like, the request it is about. The booking page shows every open time, from a few hours ahead to a few
 weeks ahead. You can have two calls coming up at a time, and you can cancel or move a call until an hour before it starts. The join link
 appears on the call once it is set.
+
+Every booking, move and cancellation, and every new join link, also comes to your email with a calendar invite.
+Add the invite once and your calendar entry follows each change; the calendar file on your calls page updates
+the same entry.
 
 Pricing and terms are agreed on a call.
