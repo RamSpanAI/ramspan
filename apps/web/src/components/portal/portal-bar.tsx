@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 
 const TABS = [
   { href: "/portal", label: "Overview", match: (p: string) => p === "/portal" || p.startsWith("/portal/requests") },
+  { href: "/portal/estimate", label: "Savings", match: (p: string) => p.startsWith("/portal/estimate") },
   { href: "/portal/calls", label: "Calls", match: (p: string) => p.startsWith("/portal/calls") },
   { href: "/portal/account", label: "Account", match: (p: string) => p.startsWith("/portal/account") },
 ];
