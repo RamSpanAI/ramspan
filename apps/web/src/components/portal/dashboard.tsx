@@ -170,12 +170,12 @@ function titleParts(title: string): ReactNode {
   const parts = title.split(" · ");
   return parts.map((p, i) => (
     <span key={i}>
-      {i > 0 && (
-        <span aria-hidden className="mx-1.5 text-faint">
+      {p}
+      {i < parts.length - 1 && (
+        <span aria-hidden className="ml-1.5 text-faint">
           ·
         </span>
-      )}
-      {p}
+      )}{" "}
     </span>
   ));
 }

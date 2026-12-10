@@ -61,14 +61,14 @@ export function RequestDetailView({
           {r.matched && !closed && <MatchBadge />}
         </div>
         <h1 className="font-display mt-4 max-w-5xl text-[28px] leading-[1.15] text-text sm:text-[38px]">
-          {r.title.split(" · ").map((part, i) => (
+          {r.title.split(" · ").map((part, i, all) => (
             <span key={i} className="inline-block max-w-full break-words">
-              {i > 0 && (
+              {part}
+              {i < all.length - 1 && (
                 <span aria-hidden className="mx-2 text-faint">
                   ·
                 </span>
               )}
-              {part}
             </span>
           ))}
         </h1>
@@ -151,7 +151,9 @@ export function RequestDetailView({
                       <p className="text-text">{historyLine(r.events, i)}</p>
                       <p className="num mt-0.5 font-mono text-[11.5px] text-faint">
                         {shortDate(e.at)}
-                        {e.actor_kind === "team" && e.actor_name ? ` · ${e.actor_name}` : ""}
+                        {e.actor_kind === "team" && e.actor_name && !historyLine(r.events, i).includes(e.actor_name)
+                          ? ` · ${e.actor_name}`
+                          : ""}
                       </p>
                     </div>
                   </li>
@@ -243,10 +245,10 @@ function LiveResults({ profile }: { profile: ProfileLive }) {
         </div>
         <CapacityBars profile={profile} />
       </div>
-      <dl className="grid grid-cols-2 border-t border-line sm:grid-cols-3">
+      <dl className="grid grid-cols-3 border-t border-line">
         <Cell label="Champion" value={profile.champion_version !== null ? `v${profile.champion_version}` : "—"} />
         <Cell label="Since" value={shortDate(profile.champion_since)} />
-        <Cell label="Miner submissions" value={num(profile.submissions_total)} className="col-span-2 sm:col-span-1" />
+        <Cell label="Submissions" value={num(profile.submissions_total)} />
       </dl>
       <p className="border-t border-line px-6 py-4 text-[13px] leading-relaxed text-muted sm:px-7">
         Capacity is measured on one {profile.hardware} with the profile&apos;s pinned model and engine.{" "}
@@ -260,9 +262,9 @@ function LiveResults({ profile }: { profile: ProfileLive }) {
 
 function Cell({ label, value, className }: { label: string; value: ReactNode; className?: string }) {
   return (
-    <div className={clsx("border-line px-6 py-4 sm:px-7 [&:not(:last-child)]:border-r", className)}>
+    <div className={clsx("min-w-0 border-line px-4 py-4 sm:px-7 [&:not(:last-child)]:border-r", className)}>
       <dt className="eyebrow text-[10px]">{label}</dt>
-      <dd className="num mt-1 font-mono text-[15px] text-text">{value}</dd>
+      <dd className="num mt-1 font-mono text-[13.5px] text-text sm:text-[15px]">{value}</dd>
     </div>
   );
 }
@@ -297,7 +299,7 @@ function DeployPanel({ deploy, profile }: { deploy: DeploySteps; profile: Profil
         <DeployStep n={2} title="Run it" body="Build once, then start the engine on each GPU host as you do today.">
           <CodeBlock title="Terminal" code={deploy.run_command} language="shell" />
         </DeployStep>
-        <li className="pl-[40px] sm:pl-[44px]">
+        <li className="sm:pl-[44px]">
           <details className="group rounded-[var(--radius-sm)] border border-line">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[14px] [&::-webkit-details-marker]:hidden">
               <span>
@@ -334,15 +336,15 @@ function DeployPanel({ deploy, profile }: { deploy: DeploySteps; profile: Profil
 
 function DeployStep({ n, title, body, children }: { n: number; title: string; body: ReactNode; children: ReactNode }) {
   return (
-    <li className="grid grid-cols-[28px_minmax(0,1fr)] gap-3 sm:gap-4">
+    <li className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-3 sm:gap-x-4">
       <span className="num flex h-7 w-7 items-center justify-center rounded-full border border-line-strong font-mono text-[12px] text-accent-ink">
         {n}
       </span>
       <div className="min-w-0">
         <p className="text-[15px] font-semibold text-text">{title}</p>
         <p className="mt-0.5 text-[13.5px] leading-relaxed text-muted">{body}</p>
-        <div className="mt-3">{children}</div>
       </div>
+      <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2">{children}</div>
     </li>
   );
 }
