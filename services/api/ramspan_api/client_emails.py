@@ -165,10 +165,10 @@ def _button(label: str, url: str) -> str:
     )
 
 
-def _link(url: str, label: str | None = None) -> str:
+def _link(url: str, label: str | None = None, wrap: str = "word-break:break-all;") -> str:
     return (
         f'<a href="{escape(url)}" target="_blank" rel="noopener" style="color:{ACCENT_INK};'
-        f'text-decoration:underline;word-break:break-all;">{escape(label or url)}</a>'
+        f'text-decoration:underline;{wrap}">{escape(label or url)}</a>'
     )
 
 
@@ -269,6 +269,10 @@ def _text(*blocks: str) -> str:
     return "\n\n".join(b for b in blocks if b) + "\n\nRamSpan\n"
 
 
+def _strong(text: str) -> str:
+    return f'<strong style="font-weight:600;">{escape(text)}</strong>'
+
+
 def _replies(name: str | None) -> str:
     who = one_line(name)
     return f"Replies to this email reach {who}." if who else ""
@@ -305,7 +309,7 @@ def password_reset(*, url: str, name: str | None, email: str, has_password: bool
         subject=subject,
         preheader=f"The link works for {minutes}.",
         heading=heading,
-        body=[_p(escape(hello(name))), _p(escape(lead), margin="0")],
+        body=[_p(escape(hello(name))), _p(escape(lead).replace(escape(email), _strong(email)), margin="0")],
         button=(button, url),
         after=escape(after),
         foot=escape(foot),
@@ -612,9 +616,10 @@ def call_email(
             )
         preheader = f"{at}."
 
-    rows: list[tuple[str, str]] = [
-        ("When", f"{escape(day)}<br>{escape(span_text(call.starts_at, call.ends_at, tz))}"),
-    ]
+    when_html = f"{escape(day)}<br>{escape(span_text(call.starts_at, call.ends_at, tz))}"
+    if change == "cancelled":
+        when_html = f'<span style="color:{MUTED};">{when_html}</span>'
+    rows: list[tuple[str, str]] = [("When", when_html)]
     text_rows = [f"When: {day}, {span_text(call.starts_at, call.ends_at, tz)}"]
     if change == "moved" and previous_start is not None:
         before = when(previous_start, tz)
@@ -627,7 +632,8 @@ def call_email(
         text_rows.append(f"Topic: {one_line(call.topic)}")
     if change != "cancelled":
         if join:
-            rows.append(("Join", _link(join)))
+            # long join links break at their slashes and hyphens first, not mid-word
+            rows.append(("Join", _link(join, wrap="overflow-wrap:anywhere;word-break:break-word;")))
             text_rows.append(f"Join: {join}")
         else:
             rows.append(
