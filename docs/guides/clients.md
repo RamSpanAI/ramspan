@@ -16,6 +16,10 @@ results for your profile, get the steps to run the faster engine and book calls 
   and choose a password. Each link works once and for a limited time; ask us for a new one when it has expired.
 - **Sign in** with your email and password. After several wrong passwords in a row, sign-in pauses for a few
   minutes; the page says how long.
+- **Forgot your password?** Choose "Forgot password?" on the sign-in page and enter your email. We send a new
+  sign-in link to that email, usually within one working day. The link lets you choose a new password; every
+  other browser signed in to your account signs out.
+- **Your email address** is the one you sign in with. To change it, ask us on a call or by email.
 - **Account page:** change your name, company, job title and phone number, change your password (your other
   signed-in devices sign out) or sign out.
 
