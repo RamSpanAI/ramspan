@@ -49,7 +49,10 @@ test("times: UTC basic and extended forms", () => {
 test("sequence grows with every change and starts at zero", () => {
   assert.equal(sequenceFrom(CALL.created_at, CALL.updated_at), 0);
   assert.equal(sequenceFrom("2026-12-08T10:00:00Z", "2026-12-08T10:05:00.900Z"), 300);
-  assert.ok(sequenceFrom("2026-12-08T10:00:00Z", "2026-12-09T10:00:00Z") > sequenceFrom("2026-12-08T10:00:00Z", "2026-12-08T11:00:00Z"));
+  assert.ok(
+    sequenceFrom("2026-12-08T10:00:00Z", "2026-12-09T10:00:00Z") >
+      sequenceFrom("2026-12-08T10:00:00Z", "2026-12-08T11:00:00Z"),
+  );
   assert.equal(sequenceFrom(null, "2026-12-08T10:00:00Z"), 0);
   assert.equal(sequenceFrom("2026-12-08T10:00:00Z", undefined), 0);
   assert.equal(sequenceFrom("2026-12-08T10:00:00Z", "2026-12-07T10:00:00Z"), 0);
@@ -65,7 +68,12 @@ test("folding keeps every line within 75 octets and never splits a character", (
   const long = "DESCRIPTION:" + "Zürich 東京 ".repeat(30);
   const folded = foldLine(long);
   for (const line of folded.split("\r\n")) assert.ok(octets(line) <= 75, `${octets(line)}: ${line}`);
-  assert.ok(folded.split("\r\n").slice(1).every((l) => l.startsWith(" ")));
+  assert.ok(
+    folded
+      .split("\r\n")
+      .slice(1)
+      .every((l) => l.startsWith(" ")),
+  );
   assert.equal(unfold(folded), long);
   assert.equal(foldLine("SHORT:line"), "SHORT:line");
   const exact = "X".repeat(75);
@@ -108,7 +116,12 @@ test("the .ics file is a valid single-event calendar", () => {
 });
 
 test("a moved call carries a higher sequence", () => {
-  const moved = { ...CALL, starts_at: "2026-12-12T10:00:00Z", ends_at: "2026-12-12T10:30:00Z", updated_at: "2026-12-09T08:00:00.000Z" };
+  const moved = {
+    ...CALL,
+    starts_at: "2026-12-12T10:00:00Z",
+    ends_at: "2026-12-12T10:30:00Z",
+    updated_at: "2026-12-09T08:00:00.000Z",
+  };
   const before = Number(prop(buildIcs(clientCallEvent(CALL), { prodId: "x" }), "SEQUENCE"));
   const after = Number(prop(buildIcs(clientCallEvent(moved), { prodId: "x" }), "SEQUENCE"));
   assert.ok(after > before);
@@ -117,7 +130,10 @@ test("a moved call carries a higher sequence", () => {
 test("without a join link the client learns where it appears", () => {
   const event = clientCallEvent({ ...CALL, topic: null, meeting_link: null });
   assert.equal(event.location, null);
-  assert.equal(event.description, "The join link appears in your portal before the call: https://ramspan.com/portal/calls");
+  assert.equal(
+    event.description,
+    "The join link appears in your portal before the call: https://ramspan.com/portal/calls",
+  );
   const ics = buildIcs(event, { prodId: "x" });
   assert.equal(prop(ics, "LOCATION"), undefined);
 });
