@@ -92,13 +92,16 @@ export default async function CallsPage() {
                       {b.request_id && titles.get(b.request_id) ? ` · ${titles.get(b.request_id)}` : ""}
                     </p>
                   </div>
-                  <Pill tone={PAST[b.status].tone} dot>
-                    {b.status === "cancelled" && b.cancelled_by === "client"
-                      ? "You cancelled"
-                      : b.status === "cancelled" && b.cancelled_by === "team"
-                        ? "Cancelled by the team"
-                        : PAST[b.status].label}
-                  </Pill>
+                  {/* on phones the pill keeps its own width under the text */}
+                  <span className="self-start sm:self-auto">
+                    <Pill tone={PAST[b.status].tone} dot>
+                      {b.status === "cancelled" && b.cancelled_by === "client"
+                        ? "You cancelled"
+                        : b.status === "cancelled" && b.cancelled_by === "team"
+                          ? "Cancelled by the team"
+                          : PAST[b.status].label}
+                    </Pill>
+                  </span>
                 </li>
               ))}
             </ul>
