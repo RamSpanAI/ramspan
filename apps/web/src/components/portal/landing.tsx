@@ -44,19 +44,21 @@ function Hero({ profile }: { profile: ProfileLive | null }) {
               <span className="text-accent-ink">RamSpan</span> for inference teams
             </p>
             <h1 className="font-display text-balance rise rise-1 mt-5 text-[42px] leading-[1.03] text-text sm:text-[58px] lg:text-[60px]">
-              Serve more requests on the GPUs{" "}
-              <span className="display-accent accent-shine">you already run.</span>
+              Serve more requests on the GPUs <span className="display-accent accent-shine">you already run.</span>
             </h1>
             <p className="rise rise-2 mt-7 max-w-xl text-[17px] leading-[1.65] text-muted sm:text-[18px]">
-              Tell us your GPU, model, engine and the shape of your traffic. Miners on the RamSpan subnet compete
-              to make that exact setup serve more requests within the same latency rules, every gain is measured
-              before it counts, and you deploy the winning engine on your own machines.
+              Tell us your GPU, model, engine and the shape of your traffic. Miners on the RamSpan subnet compete to
+              make that exact setup serve more requests within the same latency rules, every gain is measured before it
+              counts, and you deploy the winning engine on your own machines.
             </p>
             <div className="rise rise-3 mt-9 flex flex-wrap items-center gap-3">
               <Link href="/portal/signup" className={btn({ variant: "primary", size: "lg" })}>
                 Create an account <ArrowRight size={17} />
               </Link>
-              <Link href="/portal/signin" className={btn({ variant: "secondary", size: "lg", className: "bg-surface/70 backdrop-blur" })}>
+              <Link
+                href="/portal/signin"
+                className={btn({ variant: "secondary", size: "lg", className: "bg-surface/70 backdrop-blur" })}
+              >
                 Sign in
               </Link>
             </div>
@@ -67,9 +69,7 @@ function Hero({ profile }: { profile: ProfileLive | null }) {
               </Link>
             </p>
           </div>
-          <div className="rise rise-2 min-w-0">
-            {profile ? <ProofCard profile={profile} /> : <ProofPlaceholder />}
-          </div>
+          <div className="rise rise-2 min-w-0">{profile ? <ProofCard profile={profile} /> : <ProofPlaceholder />}</div>
         </div>
       </div>
     </section>
@@ -78,10 +78,7 @@ function Hero({ profile }: { profile: ProfileLive | null }) {
 
 function ProofPlaceholder() {
   return (
-    <div
-      className="rounded-[20px] border border-line bg-surface/90 p-8"
-      style={{ boxShadow: "var(--shadow-lift)" }}
-    >
+    <div className="rounded-[20px] border border-line bg-surface/90 p-8" style={{ boxShadow: "var(--shadow-lift)" }}>
       <p className="eyebrow">Live profile</p>
       <p className="font-display mt-4 text-[28px] leading-tight text-text">
         Every gain is measured on the GPU before it counts.
@@ -93,7 +90,17 @@ function ProofPlaceholder() {
   );
 }
 
-function SectionHead({ index, label, title, lede }: { index: string; label: string; title: ReactNode; lede?: ReactNode }) {
+function SectionHead({
+  index,
+  label,
+  title,
+  lede,
+}: {
+  index: string;
+  label: string;
+  title: ReactNode;
+  lede?: ReactNode;
+}) {
   return (
     <div className="reveal max-w-3xl">
       <p className="eyebrow">
@@ -140,11 +147,7 @@ function HowItWorks() {
         />
         <ol className="mt-14 grid gap-px overflow-hidden rounded-[var(--radius-card)] border border-line bg-line md:grid-cols-3">
           {steps.map((s, i) => (
-            <li
-              key={s.title}
-              className="reveal flex flex-col bg-bg p-7 sm:p-8"
-              style={{ "--i": i } as CSSProperties}
-            >
+            <li key={s.title} className="reveal flex flex-col bg-bg p-7 sm:p-8" style={{ "--i": i } as CSSProperties}>
               <div className="flex items-center justify-between">
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-quiet text-accent-ink">
                   {s.icon}
@@ -164,14 +167,24 @@ function HowItWorks() {
 
 function WhatWeNeed() {
   const items: { title: string; body: string; example: string; icon: ReactNode }[] = [
-    { title: "GPU", body: "The GPU model and how many serve this model.", example: "8 × H100 SXM", icon: <ChipIcon size={20} /> },
+    {
+      title: "GPU",
+      body: "The GPU model and how many serve this model.",
+      example: "8 × H100 SXM",
+      icon: <ChipIcon size={20} />,
+    },
     {
       title: "Model",
       body: "The model id and its quantization.",
       example: "Qwen/Qwen3.8-27B-FP8 · FP8",
       icon: <LayersIcon size={20} />,
     },
-    { title: "Engine", body: "The serving engine and its version.", example: "vLLM 0.34.0", icon: <EngineIcon size={20} /> },
+    {
+      title: "Engine",
+      body: "The serving engine and its version.",
+      example: "vLLM 0.34.0",
+      icon: <EngineIcon size={20} />,
+    },
     {
       title: "Traffic shape",
       body: "Typical prompt and answer lengths, your peak rate, and whether conversations have several turns.",
@@ -200,8 +213,8 @@ function WhatWeNeed() {
             <div>
               <p className="text-[15.5px] font-semibold text-text">Your prompts and data stay with you</p>
               <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted">
-                Lengths and rates are all a profile needs. Miners and measurements work on RamSpan&apos;s own
-                workloads, and the faster engine runs on your GPUs, inside your network.
+                Lengths and rates are all a profile needs. Miners and measurements work on RamSpan&apos;s own workloads,
+                and the faster engine runs on your GPUs, inside your network.
               </p>
             </div>
           </div>
@@ -244,8 +257,8 @@ function Faq({ profile }: { profile: ProfileLive | null }) {
       profile ? (
         <>
           If your setup matches a live profile, you see its measured results the moment you send your request: today
-          that profile serves {pct(profile.gain_pct)} more requests per GPU than its tuned baseline. For a new setup,
-          we agree the timeline on a call: we pin a profile, measure a tuned baseline, and miners start competing.
+          that profile serves {pct(profile.gain_pct)} more requests per GPU than its tuned baseline. For a new setup, we
+          agree the timeline on a call: we pin a profile, measure a tuned baseline, and miners start competing.
         </>
       ) : (
         "If your setup matches a live profile, you see its measured results the moment you send your request. For a new setup, we agree the timeline on a call: we pin a profile, measure a tuned baseline, and miners start competing."
@@ -254,9 +267,8 @@ function Faq({ profile }: { profile: ProfileLive | null }) {
     [
       "Which setups are supported?",
       <>
-        Requests can name any NVIDIA GPU, open-weight model and serving engine (vLLM, SGLang,
-        TensorRT-LLM, TGI or your own).{" "}
-        {profile ? <>The live profile today runs {profile.title}. </> : null}
+        Requests can name any NVIDIA GPU, open-weight model and serving engine (vLLM, SGLang, TensorRT-LLM, TGI or your
+        own). {profile ? <>The live profile today runs {profile.title}. </> : null}
         New profiles are added for the setups clients bring; send yours and we&apos;ll tell you how it fits.
       </>,
     ],
@@ -307,15 +319,18 @@ function Faq({ profile }: { profile: ProfileLive | null }) {
 function BookCall() {
   return (
     <section className="relative overflow-hidden bg-band text-on-band">
-      <div aria-hidden className="glow pointer-events-none absolute -bottom-60 left-1/2 h-[640px] w-[900px] -translate-x-1/2" />
+      <div
+        aria-hidden
+        className="glow pointer-events-none absolute -bottom-60 left-1/2 h-[640px] w-[900px] -translate-x-1/2"
+      />
       <div className={clsx(CONTAINER, "reveal relative py-24 text-center sm:py-28")}>
         <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-on-band/60">Talk to the team</p>
         <h2 className="font-display text-balance mx-auto mt-6 max-w-3xl text-[40px] leading-[1.04] sm:text-[60px]">
           Rather talk it <span className="display-accent">through first?</span>
         </h2>
         <p className="mx-auto mt-6 max-w-xl text-[17px] leading-relaxed text-on-band/70">
-          Pick a time that suits you. We&apos;ll go through your setup, your traffic and what a faster engine means
-          for your fleet.
+          Pick a time that suits you. We&apos;ll go through your setup, your traffic and what a faster engine means for
+          your fleet.
         </p>
         <div className="mt-10 flex flex-wrap justify-center gap-3">
           <Link href={BOOK_HREF} className={btn({ variant: "primary", size: "lg" })}>

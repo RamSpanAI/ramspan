@@ -30,7 +30,11 @@ export default async function SignInPage({
         ) : undefined
       }
     >
-      <AuthHeading eyebrow="Client portal" title="Welcome back" lede="Sign in to follow your requests, results and calls." />
+      <AuthHeading
+        eyebrow="Client portal"
+        title="Welcome back"
+        lede="Sign in to follow your requests, results and calls."
+      />
       {ended && (
         <div className="mt-6">
           <FormAlert tone="info">Your session has ended. Sign in again to pick up where you left off.</FormAlert>

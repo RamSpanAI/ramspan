@@ -31,7 +31,9 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
           </div>
           {profile && (
             <div className="mt-10 flex items-center gap-4 rounded-[var(--radius-card)] border border-line bg-bg/80 p-5 backdrop-blur">
-              <span className="font-display shrink-0 text-[34px] leading-none text-accent-ink">{pct(profile.gain_pct)}</span>
+              <span className="font-display shrink-0 text-[34px] leading-none text-accent-ink">
+                {pct(profile.gain_pct)}
+              </span>
               <p className="text-[13.5px] leading-snug text-muted">
                 <span className="inline-flex items-center gap-1.5 font-medium text-text">
                   <span aria-hidden className="live-dot text-ok" /> Live now

@@ -2,7 +2,15 @@ import { cancelCallAction } from "@/app/portal/actions";
 import { TimeAgo } from "@/components/client";
 import { btn } from "@/components/portal/button";
 import { UpcomingCall } from "@/components/portal/call-card";
-import { ArrowRight, CalendarIcon, ChevronRight, LayersIcon, PlusIcon, RocketIcon, SparkIcon } from "@/components/portal/icons";
+import {
+  ArrowRight,
+  CalendarIcon,
+  ChevronRight,
+  LayersIcon,
+  PlusIcon,
+  RocketIcon,
+  SparkIcon,
+} from "@/components/portal/icons";
 import { CapacityBars } from "@/components/portal/live-profile";
 import { Panel, PortalHeader, PortalPage, SectionTitle } from "@/components/portal/page";
 import { MatchBadge, MiniStepper, RequestStatusPill } from "@/components/portal/status";
@@ -44,7 +52,11 @@ export function PortalDashboard({
       <PortalHeader
         eyebrow={account.company}
         title={first ? <>Welcome, {firstName(account.name)}.</> : <>Welcome back, {firstName(account.name)}.</>}
-        lede={first ? "Your account is ready. Start with your setup, or talk it through with the team first." : summary(open)}
+        lede={
+          first
+            ? "Your account is ready. Start with your setup, or talk it through with the team first."
+            : summary(open)
+        }
         actions={
           !first && (
             <>
@@ -107,7 +119,8 @@ export function PortalDashboard({
           )}
         </div>
 
-        <Panel className="order-1 p-6 lg:order-none lg:col-start-2 lg:row-start-1" aria-labelledby="next-call">
+        {(next || !first) && (
+          <Panel className="order-1 p-6 lg:order-none lg:col-start-2 lg:row-start-1" aria-labelledby="next-call">
             <p id="next-call" className="eyebrow mb-4">
               {next ? "Next call" : "Talk to the team"}
             </p>
@@ -131,7 +144,8 @@ export function PortalDashboard({
                 </Link>
               </div>
             )}
-        </Panel>
+          </Panel>
+        )}
         {profile && (
           <div className="order-3 lg:order-none lg:col-start-2 lg:row-start-2">
             <LiveProfilePanel profile={profile} />
@@ -156,7 +170,11 @@ function titleParts(title: string): ReactNode {
   const parts = title.split(" · ");
   return parts.map((p, i) => (
     <span key={i}>
-      {i > 0 && <span aria-hidden className="mx-1.5 text-faint">·</span>}
+      {i > 0 && (
+        <span aria-hidden className="mx-1.5 text-faint">
+          ·
+        </span>
+      )}
       {p}
     </span>
   ));
@@ -208,7 +226,10 @@ function FirstSteps() {
     [<RocketIcon key="c" size={18} />, "Deploy", "A Dockerfile and run command for your fleet."],
   ];
   return (
-    <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface" style={{ boxShadow: "var(--shadow)" }}>
+    <section
+      className="relative overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface"
+      style={{ boxShadow: "var(--shadow)" }}
+    >
       <div aria-hidden className="grid-paper pointer-events-none absolute inset-0" />
       <div aria-hidden className="glow pointer-events-none absolute -right-32 -top-40 h-[460px] w-[460px]" />
       <div className="relative p-7 sm:p-10">

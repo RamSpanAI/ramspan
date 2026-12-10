@@ -24,7 +24,9 @@ export function PortalBar({ company }: { company: string }) {
         <p className="hidden shrink-0 items-center gap-2 md:flex">
           <span aria-hidden className="h-2 w-2 rounded-[3px] bg-accent" />
           <span className="eyebrow text-text">Client portal</span>
-          <span aria-hidden className="text-faint">·</span>
+          <span aria-hidden className="text-faint">
+            ·
+          </span>
           <span className="max-w-[200px] truncate text-[13px] text-muted">{company}</span>
         </p>
         <span aria-hidden className="hidden h-5 w-px bg-line-strong md:block" />
@@ -53,7 +55,10 @@ export function PortalBar({ company }: { company: string }) {
           </ul>
         </nav>
         {showNew && (
-          <Link href="/portal/requests/new" className={btn({ variant: "primary", size: "sm", className: "shrink-0" })}>
+          <Link
+            href="/portal/requests/new"
+            className={btn({ variant: "secondary", size: "sm", className: "shrink-0" })}
+          >
             <PlusIcon size={15} />
             New request
           </Link>

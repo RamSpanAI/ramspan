@@ -25,7 +25,8 @@ export function fmt(iso: string, tz: string, opts: Intl.DateTimeFormatOptions): 
 
 export const dayLong = (iso: string, tz: string) => fmt(iso, tz, { weekday: "long", day: "numeric", month: "long" });
 export const dayShort = (iso: string, tz: string) => fmt(iso, tz, { weekday: "short", day: "numeric", month: "short" });
-export const clock = (iso: string, tz: string) => fmt(iso, tz, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+export const clock = (iso: string, tz: string) =>
+  fmt(iso, tz, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /** "GMT+1" style label for a zone at a given moment. */
 export function zoneShort(tz: string, at = new Date().toISOString()): string {
@@ -44,15 +45,7 @@ export function zoneCity(tz: string): string {
 }
 
 /** "Thursday 11 December · 16:00–16:30" in the viewer's zone. */
-export function CallWhen({
-  start,
-  end,
-  variant = "line",
-}: {
-  start: string;
-  end: string;
-  variant?: "line" | "stack";
-}) {
+export function CallWhen({ start, end, variant = "line" }: { start: string; end: string; variant?: "line" | "stack" }) {
   const tz = useTimeZone();
   if (variant === "stack") {
     return (
@@ -91,10 +84,24 @@ export function DateTile({ at, muted }: { at: string; muted?: boolean }) {
 
 /* ── Add to calendar: an .ics file made in the browser ───────────────────────────────────────────── */
 
-const icsTime = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-const icsText = (s: string) => s.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1");
+const icsTime = (iso: string) =>
+  new Date(iso)
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+const icsText = (s: string) =>
+  s
+    .replace(/\\/g, "\\\\")
+    .replace(/\n/g, "\\n")
+    .replace(/([,;])/g, "\\$1");
 
-export function icsFor(call: { id: string; starts_at: string; ends_at: string; topic?: string | null; meeting_link?: string | null }): string {
+export function icsFor(call: {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  topic?: string | null;
+  meeting_link?: string | null;
+}): string {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -108,7 +115,12 @@ export function icsFor(call: { id: string; starts_at: string; ends_at: string; t
     `DTEND:${icsTime(call.ends_at)}`,
     `SUMMARY:${icsText("Call with RamSpan")}`,
     `DESCRIPTION:${icsText(
-      [call.topic, call.meeting_link ? `Join: ${call.meeting_link}` : "The join link appears in your RamSpan portal before the call."]
+      [
+        call.topic,
+        call.meeting_link
+          ? `Join: ${call.meeting_link}`
+          : "The join link appears in your RamSpan portal before the call.",
+      ]
         .filter(Boolean)
         .join("\n"),
     )}`,

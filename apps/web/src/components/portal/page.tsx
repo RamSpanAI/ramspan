@@ -6,7 +6,15 @@ import type { ReactNode } from "react";
 
 export const CONTAINER = "mx-auto w-full max-w-[1200px] px-5 sm:px-8";
 
-export function PortalPage({ children, narrow, className }: { children: ReactNode; narrow?: boolean; className?: string }) {
+export function PortalPage({
+  children,
+  narrow,
+  className,
+}: {
+  children: ReactNode;
+  narrow?: boolean;
+  className?: string;
+}) {
   return (
     <div className={clsx(CONTAINER, "pb-24 pt-8 sm:pt-12", className)}>
       <div className={clsx(narrow && "mx-auto max-w-[820px]")}>{children}</div>
@@ -107,7 +115,7 @@ export function Panel({
   );
 }
 
-/** When the client service cannot answer: a calm page with a way forward. */
+/** When the client service is busy: a calm page with a way forward. */
 export function ServiceState({ title, body, retry }: { title?: string; body?: ReactNode; retry: string }) {
   return (
     <PortalPage narrow>

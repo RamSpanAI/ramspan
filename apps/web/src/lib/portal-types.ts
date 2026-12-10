@@ -1,5 +1,5 @@
 /** Client portal shapes, as the client API returns them, and small helpers both the server and the browser use.
- *  Nothing here reads cookies or secrets, so client components may import it. */
+ *  This file holds plain data and functions, so client components may import it too. */
 
 export type Account = {
   id: string;
@@ -33,14 +33,7 @@ export type Setup = {
 };
 
 export type RequestStatus =
-  | "submitted"
-  | "in_review"
-  | "accepted"
-  | "live"
-  | "improved"
-  | "deployed"
-  | "declined"
-  | "withdrawn";
+  "submitted" | "in_review" | "accepted" | "live" | "improved" | "deployed" | "declined" | "withdrawn";
 
 export type RequestSummary = {
   id: string;
@@ -233,12 +226,18 @@ export function shortDate(value: string | null | undefined): string {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(d);
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+    d,
+  );
 }
 
 /* ── Matching (an early hint in the browser; the API decides) ───────────────────────────────────── */
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 
 export function modelMatches(a: string, b: string): boolean {
   const x = a.trim().toLowerCase();
@@ -277,8 +276,7 @@ export type Strength = { score: 0 | 1 | 2 | 3 | 4; label: string };
 /** A simple, honest meter: length first, then variety. The API only enforces 10–200 characters. */
 export function passwordStrength(pw: string, email?: string): Strength {
   if (!pw) return { score: 0, label: "" };
-  if (email && pw.trim().toLowerCase() === email.trim().toLowerCase())
-    return { score: 1, label: "Same as your email" };
+  if (email && pw.trim().toLowerCase() === email.trim().toLowerCase()) return { score: 1, label: "Same as your email" };
   if (pw.length < PASSWORD_MIN) return { score: 1, label: `${PASSWORD_MIN - pw.length} more characters` };
   let variety = 0;
   if (/[a-z]/.test(pw)) variety++;

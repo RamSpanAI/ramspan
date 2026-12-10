@@ -40,14 +40,19 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   return (
     <AuthLayout
       aside={
-        <NextSteps
-          title="Once you're in"
-          steps={[
-            ["See what the team prepared", "Requests and calls the team set up for you are waiting in your portal."],
-            ["Describe any setup", "Add GPUs, models and engines whenever you like."],
-            ["Deploy the faster engine", "Copy the Dockerfile and run command when a faster engine is ready."],
-          ]}
-        />
+        <>
+          <p className="font-display text-balance mb-10 text-[30px] leading-[1.12] text-text sm:text-[34px]">
+            Glad to have you <span className="display-accent">on board.</span>
+          </p>
+          <NextSteps
+            title="Once you're in"
+            steps={[
+              ["See what the team prepared", "Requests and calls the team set up for you are waiting in your portal."],
+              ["Describe any setup", "Add GPUs, models and engines whenever you like."],
+              ["Deploy the faster engine", "Copy the Dockerfile and run command when a faster engine is ready."],
+            ]}
+          />
+        </>
       }
     >
       <AuthHeading
@@ -71,7 +76,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
         <InviteForm token={token} email={invite.email} />
       </div>
       <p className="mt-6 text-center text-[13px] text-muted">
-        Details not right? You can change them in your account once you&apos;re in.
+        Name or company not quite right? Change them in your account once you&apos;re in.
       </p>
     </AuthLayout>
   );

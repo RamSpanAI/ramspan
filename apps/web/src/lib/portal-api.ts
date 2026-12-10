@@ -1,5 +1,5 @@
-/** The client portal's door to the client API. Server only: the browser never sees the API, the proxy key or
- *  the session token. Pages call these in server components; mutations go through app/portal/actions.ts. */
+/** The client portal's door to the client API. Server only: the API address, the proxy key and the session
+ *  token stay on the server. Pages call these in server components; mutations go through app/portal/actions.ts. */
 
 import "server-only";
 
@@ -7,7 +7,17 @@ import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { API_ORIGIN } from "./api";
-import { isUpcoming, type Account, type Booking, type BookingSettings, type Options, type RequestDetail, type RequestSummary, type Session, type Slot } from "./portal-types";
+import {
+  isUpcoming,
+  type Account,
+  type Booking,
+  type BookingSettings,
+  type Options,
+  type RequestDetail,
+  type RequestSummary,
+  type Session,
+  type Slot,
+} from "./portal-types";
 
 export const SESSION_COOKIE = "rs_client";
 const THIRTY_DAYS = 60 * 60 * 24 * 30;

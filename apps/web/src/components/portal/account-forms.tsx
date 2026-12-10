@@ -132,7 +132,9 @@ export function PasswordForm({ email }: { email: string }) {
   const onSubmit = (e: FormEvent) => {
     const found = {
       current_password: current ? undefined : "Enter your current password.",
-      new_password: passwordProblem(next, email) ?? (next && next === current ? "Choose a password that differs from the current one." : undefined),
+      new_password:
+        passwordProblem(next, email) ??
+        (next && next === current ? "Choose a password that differs from the current one." : undefined),
     };
     setLocal(found);
     const first = Object.entries(found).find(([, m]) => m);
