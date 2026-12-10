@@ -722,8 +722,16 @@ function Measured({
             </>
           ) : (
             <>
-              <Stat muted={!est} value={est ? quantity(est.gpuHoursSaved) : "—"} label="GPU-hours saved a month" />
-              <Stat muted={!est} value={est ? quantity(est.gpuHoursSaved * 12) : "—"} label="GPU-hours saved a year" />
+              <Stat
+                muted={!est}
+                value={est ? quantity(est.gpuHoursSaved) : "—"}
+                label={est || !input.price.trim() ? "GPU-hours saved a month" : "saved a month"}
+              />
+              <Stat
+                muted={!est}
+                value={est ? quantity(est.gpuHoursSaved * 12) : "—"}
+                label={est || !input.price.trim() ? "GPU-hours saved a year" : "saved a year"}
+              />
             </>
           )}
         </div>
