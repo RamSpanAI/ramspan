@@ -311,6 +311,9 @@ export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /* ── Form state shared by every server action ───────────────────────────────────────────────────── */
 
+/** An invitation or sign-in link, as its page shows it. `has_password`: the link sets a new password. */
+export type Invite = { email: string; name: string; company: string; has_password?: boolean };
+
 export type FormState = {
   status: "idle" | "ok" | "error";
   /** A sentence for the whole form. */
