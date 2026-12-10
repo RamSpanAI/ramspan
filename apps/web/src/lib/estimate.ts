@@ -417,6 +417,13 @@ export function toQuery(input: EstimateInput, decimal: "." | "," = "."): string 
   return s ? `?${s}` : "";
 }
 
+/** The new-request form, filled in with this setup (GPUs, model, engine; never the price). */
+export function requestHref(input: EstimateInput): string {
+  const setup: EstimateInput = { ...input, price: "", currency: EMPTY_INPUT.currency, hours: EMPTY_INPUT.hours };
+  const query = toQuery(setup);
+  return `/portal/requests/new${query}${query ? "&" : "?"}from=estimate`;
+}
+
 /** True when the address names any part of a setup (GPU, model or engine). */
 export function hasSetup(partial: Partial<EstimateInput>): boolean {
   return Boolean(partial.gpu || partial.model || partial.engine);
