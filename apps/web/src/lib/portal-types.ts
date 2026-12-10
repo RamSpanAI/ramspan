@@ -105,6 +105,8 @@ export type Booking = {
   meeting_link: string | null;
   host_name: string | null;
   created_at: string;
+  /** The last change (booked, moved, a new join link): calendar files count their version from it. */
+  updated_at?: string | null;
   client_timezone?: string | null;
   cancelled_by?: "client" | "team" | null;
   /** True while the client may still move or cancel it. */
