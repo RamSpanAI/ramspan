@@ -4,16 +4,30 @@ import { bookCallAction } from "@/app/portal/actions";
 import { btn } from "@/components/portal/button";
 import { Field, FormAlert, inputClass, Spinner, TextArea } from "@/components/portal/form";
 import { ArrowRight, CalendarIcon, CheckIcon, ClockIcon, GlobeIcon, VideoIcon } from "@/components/portal/icons";
-import { AddToCalendar, CallWhen, clock, dayLong, fmt, useTimeZone, zoneCity, zoneShort } from "@/components/portal/time";
+import {
+  AddToCalendar,
+  CallWhen,
+  clock,
+  dayLong,
+  fmt,
+  useTimeZone,
+  zoneCity,
+  zoneShort,
+} from "@/components/portal/time";
 import type { Booking, BookingSettings, Slot } from "@/lib/portal-types";
 import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
 
 const dayKey = (iso: string, tz: string) => fmt(iso, tz, { year: "numeric", month: "2-digit", day: "2-digit" });
 
-function allZones(current: string): string[] {
+const noop = () => () => {};
+
+/** Every IANA zone the browser knows. The server and the browser can ship different lists, so the full list
+ *  appears only after hydration. */
+function allZones(current: string, mounted: boolean): string[] {
+  if (!mounted) return [current];
   let zones: string[] = [];
   try {
     zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
@@ -41,6 +55,11 @@ export function BookingPicker({
   upcomingCount: number;
 }) {
   const detected = useTimeZone();
+  const mounted = useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
   const [chosenTz, setTz] = useState<string | null>(null);
   const tz = chosenTz ?? detected;
   const [day, setDay] = useState<string | null>(null);
@@ -69,10 +88,13 @@ export function BookingPicker({
 
   const groups: [string, Slot[]][] = [
     ["Morning", daySlots.filter((s) => Number(clock(s.starts_at, tz).slice(0, 2)) < 12)],
-    ["Afternoon", daySlots.filter((s) => {
-      const h = Number(clock(s.starts_at, tz).slice(0, 2));
-      return h >= 12 && h < 17;
-    })],
+    [
+      "Afternoon",
+      daySlots.filter((s) => {
+        const h = Number(clock(s.starts_at, tz).slice(0, 2));
+        return h >= 12 && h < 17;
+      }),
+    ],
     ["Evening", daySlots.filter((s) => Number(clock(s.starts_at, tz).slice(0, 2)) >= 17)],
   ];
 
@@ -145,7 +167,7 @@ export function BookingPicker({
               onChange={(e) => setTz(e.target.value)}
               className="h-9 min-w-0 max-w-[220px] cursor-pointer truncate rounded-[8px] border border-line-strong bg-surface px-2.5 text-[13px] text-text hover:border-text/35"
             >
-              {allZones(tz).map((z) => (
+              {allZones(tz, mounted).map((z) => (
                 <option key={z} value={z}>
                   {z === detected ? `${zoneCity(z)} (your time zone)` : z.replace(/_/g, " ")}
                 </option>
@@ -177,18 +199,31 @@ export function BookingPicker({
                     setSlot(null);
                   }}
                   className={clsx(
-                    "flex w-[76px] shrink-0 flex-col items-center rounded-[12px] border px-2 py-2.5 transition-colors",
+                    "flex w-[78px] shrink-0 flex-col items-center rounded-[12px] border px-2 pb-2.5 pt-2 transition-colors",
                     on
                       ? "border-accent bg-accent text-on-accent"
                       : "border-line-strong bg-surface text-text hover:border-text/35 hover:bg-surface-2",
                   )}
                 >
-                  <span className={clsx("font-mono text-[10.5px] uppercase tracking-[0.12em]", on ? "text-on-accent/80" : "text-muted")}>
+                  <span
+                    className={clsx(
+                      "font-mono text-[10.5px] uppercase tracking-[0.12em]",
+                      on ? "text-on-accent/80" : "text-muted",
+                    )}
+                  >
                     {fmt(at, tz, { weekday: "short" })}
                   </span>
                   <span className="num font-display text-[24px] leading-tight">{fmt(at, tz, { day: "numeric" })}</span>
-                  <span className={clsx("text-[11px]", on ? "text-on-accent/80" : "text-faint")}>
-                    {fmt(at, tz, { month: "short" })} · {list.length}
+                  <span className={clsx("text-[11px]", on ? "text-on-accent/80" : "text-muted")}>
+                    {fmt(at, tz, { month: "short" })}
+                  </span>
+                  <span
+                    className={clsx(
+                      "num mt-1.5 rounded-full px-1.5 font-mono text-[10.5px] leading-[1.6]",
+                      on ? "bg-on-accent/20 text-on-accent" : "bg-surface-2 text-muted",
+                    )}
+                  >
+                    {list.length} open
                   </span>
                 </button>
               );
@@ -346,7 +381,10 @@ function Booked({ booking, moved }: { booking: Booking; moved: boolean }) {
       style={{ boxShadow: "var(--shadow-lift)" }}
     >
       <div className="relative px-6 pb-8 pt-12 sm:px-10">
-        <div aria-hidden className="glow pointer-events-none absolute left-1/2 top-[-160px] h-[360px] w-[520px] -translate-x-1/2" />
+        <div
+          aria-hidden
+          className="glow pointer-events-none absolute left-1/2 top-[-160px] h-[360px] w-[520px] -translate-x-1/2"
+        />
         <span className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-ok text-surface shadow-[0_0_0_8px_var(--ok-quiet)]">
           <CheckIcon size={30} />
         </span>
@@ -357,7 +395,8 @@ function Booked({ booking, moved }: { booking: Booking; moved: boolean }) {
           {dayLong(booking.starts_at, tz)}
         </p>
         <p className="num relative mt-1 font-mono text-[15px] text-muted" suppressHydrationWarning>
-          {clock(booking.starts_at, tz)}–{clock(booking.ends_at, tz)} · {zoneCity(tz)} ({zoneShort(tz, booking.starts_at)})
+          {clock(booking.starts_at, tz)}–{clock(booking.ends_at, tz)} · {zoneCity(tz)} (
+          {zoneShort(tz, booking.starts_at)})
         </p>
         {booking.topic && <p className="relative mx-auto mt-4 max-w-md text-[14.5px] text-muted">“{booking.topic}”</p>}
         <div className="relative mt-8 flex flex-wrap justify-center gap-3">
