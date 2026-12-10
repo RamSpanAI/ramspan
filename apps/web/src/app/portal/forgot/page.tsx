@@ -41,7 +41,7 @@ export default async function ForgotPage({ searchParams }: { searchParams: Promi
         title="Forgot your password?"
         lede={
           emailOn
-            ? "Enter your email and we'll email you a link to choose a new one."
+            ? "Enter your email and we'll email you a reset link."
             : "Enter your email and we'll send you a new sign-in link."
         }
       />
