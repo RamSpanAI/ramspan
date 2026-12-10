@@ -408,6 +408,10 @@ export function BookingPicker({
   );
 }
 
+/** "Fri 11 Dec", built from parts: browsers and the server put a comma after the weekday or not. */
+const dayParts = (iso: string, tz: string) =>
+  `${fmt(iso, tz, { weekday: "short" })} ${fmt(iso, tz, { day: "numeric" })} ${fmt(iso, tz, { month: "short" })}`;
+
 /** The client's booked time in the grid: where their call sits, not something to pick. */
 function YourCallChip({ at, tz }: { at: string; tz: string }) {
   return (
@@ -450,7 +454,7 @@ function YourCalls({
               </span>
               <div className="min-w-0" suppressHydrationWarning>
                 <p className="text-[15.5px] font-semibold leading-snug text-text">
-                  {dayShort(c.starts_at, tz)},{" "}
+                  {dayParts(c.starts_at, tz)},{" "}
                   <span className="num font-mono text-[14.5px]">
                     {clock(c.starts_at, tz)}–{clock(c.ends_at, tz)}
                   </span>{" "}
@@ -523,17 +527,17 @@ function Booked({ booking, moved, requestTitle }: { booking: Booking; moved: boo
           {zoneShort(tz, booking.starts_at)})
         </p>
         {booking.topic && <p className="relative mx-auto mt-4 max-w-md text-[14.5px] text-muted">“{booking.topic}”</p>}
-        <div className="relative mt-8 flex flex-wrap justify-center gap-3">
+        {moved && (
+          <CalendarNote className="relative mx-auto mt-6 max-w-md text-left">
+            Already in your calendar? Add the call again so it shows the new time.
+          </CalendarNote>
+        )}
+        <div className={clsx("relative flex flex-wrap justify-center gap-3", moved ? "mt-5" : "mt-8")}>
           <AddToCalendar call={booking} requestTitle={requestTitle} size="lg" variant="primary" align="center" />
           <Link href="/portal/calls" className={btn({ variant: "secondary", size: "lg" })}>
             View your calls
           </Link>
         </div>
-        {moved && (
-          <CalendarNote className="relative mx-auto mt-5 max-w-md text-left">
-            Already in your calendar? Add the call again so it shows the new time.
-          </CalendarNote>
-        )}
       </div>
       <div className="border-t border-line bg-surface-2/60 px-6 py-4 text-[13.5px] text-muted sm:px-10">
         {booking.meeting_link ? (
