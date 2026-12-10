@@ -18,6 +18,7 @@ from sqlalchemy import Connection, Engine, func, select
 from substrateinterface import Keypair
 
 from ..config import ROOT, Settings
+from ..mail import Mailer
 from ..signing import ServiceSigner
 from ..store.db import now
 from ..store.devchain_sql import SqlDevChainStore
@@ -70,6 +71,8 @@ class AppContext:
     signer: ServiceSigner
     artifacts: ArtifactStore
     _network_chain: object = field(default=None, repr=False, compare=False)
+    # client emails (password reset links, call invites); off unless the server has a Resend key
+    mailer: Mailer = field(default_factory=Mailer.off, repr=False, compare=False)
 
     @property
     def operator_hotkey(self) -> str:

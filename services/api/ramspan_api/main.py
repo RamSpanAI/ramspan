@@ -22,7 +22,8 @@ from .channel import (
     is_public,
     miner_door_allows,
 )
-from .config import load_settings
+from .config import ConfigError, load_settings
+from .mail import EmailConfigError, Mailer, read_key_file
 from .routes import client_routes, demo, miner, public_routes, validator_routes, worker_routes
 from .services.context import AppContext, ArtifactStore, ServiceError
 from .signing import ServiceSigner
@@ -32,6 +33,18 @@ log = logging.getLogger("ramspan.api")
 SESSION_COOKIE = "ramspan_session"
 
 
+def build_mailer(settings) -> Mailer:
+    """Client emails are on when RAMSPAN_EMAIL_KEY_FILE names a readable key; a key file that is set but unreadable
+    stops the start, so a broken setup shows at once instead of as missing emails."""
+    if settings.email_key_file is None:
+        return Mailer.off()
+    try:
+        key = read_key_file(settings.email_key_file)
+    except EmailConfigError as e:
+        raise ConfigError(str(e)) from e
+    return Mailer(key, settings.email_from)
+
+
 def build_context() -> AppContext:
     settings = load_settings()
     return AppContext(
@@ -39,6 +52,7 @@ def build_context() -> AppContext:
         settings,
         ServiceSigner(settings),
         ArtifactStore(settings.artifact_dir),
+        mailer=build_mailer(settings),
     )
 
 

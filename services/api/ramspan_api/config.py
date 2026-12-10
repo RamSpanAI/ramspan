@@ -14,7 +14,10 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from .mail import EmailConfigError, check_address, check_sender
+
 ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_EMAIL_FROM = "RamSpan <team@ramspan.com>"
 
 
 class ConfigError(RuntimeError):
@@ -56,6 +59,12 @@ class Settings:
     # cannot submit again, so every submission costs a registration. None: on for the Bittensor networks, off on
     # the development chain, whose published demo keys resubmit.
     single_use_hotkeys: bool | None = None
+    # Client emails through Resend (password reset links, call invites): the file holding the API key, read once at
+    # start. None: email is off, a forgotten password goes to the team as a help request, as before.
+    email_key_file: Path | None = None
+    email_from: str = DEFAULT_EMAIL_FROM
+    # A plain address replies reach; None: replies go to the sender.
+    email_reply_to: str | None = None
 
     def worker_door_key(self) -> str | None:
         """The worker door's secret, read from its file; None when no door is configured or the file is empty."""
@@ -111,7 +120,22 @@ def load_settings() -> Settings:
         if (door := os.environ.get("RAMSPAN_WORKER_DOOR_KEY_FILE", "").strip())
         else None,
         single_use_hotkeys=_optional_flag("RAMSPAN_SINGLE_USE_HOTKEYS"),
+        email_key_file=Path(mail_key)
+        if (mail_key := os.environ.get("RAMSPAN_EMAIL_KEY_FILE", "").strip())
+        else None,
+        email_from=_email_setting("RAMSPAN_EMAIL_FROM", check_sender) or DEFAULT_EMAIL_FROM,
+        email_reply_to=_email_setting("RAMSPAN_EMAIL_REPLY_TO", check_address),
     )
+
+
+def _email_setting(name: str, check) -> str | None:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        return None
+    try:
+        return check(value, name)
+    except EmailConfigError as e:
+        raise ConfigError(str(e)) from e
 
 
 @lru_cache(maxsize=4)
