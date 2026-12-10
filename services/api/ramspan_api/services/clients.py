@@ -499,6 +499,8 @@ INVITE_INVALID = (
 
 
 def _open_invite(conn: Connection, token: str, at: datetime, lock: bool = False):
+    """The link and its account while the link is open: unused, unexpired, and its account active. A newer
+    link for the same account ends the earlier ones by expiring them."""
     if not token or len(token) > 200:
         return None, None
     q = select(client_invites).where(client_invites.c.token_hash == token_hash(token))
@@ -506,7 +508,7 @@ def _open_invite(conn: Connection, token: str, at: datetime, lock: bool = False)
     if invite is None or invite.used_at is not None or invite.expires_at <= at:
         return None, None
     account = _account(conn, invite.account_id)
-    if account is None or account.deleted_at is not None:
+    if account is None or account.deleted_at is not None or account.disabled_at is not None:
         return None, None
     return invite, account
 
@@ -521,8 +523,6 @@ def invite_info(ctx: AppContext, token: str, ip: str) -> dict:
             record_attempt(conn, "invite", keys, False, at)
     if account is None:
         raise ServiceError(*INVITE_INVALID)
-    if account.disabled_at is not None:
-        raise ServiceError(*ON_HOLD)
     return {"email": account.email, "name": account.name, "company": account.company}
 
 
@@ -537,11 +537,11 @@ def accept_invite(ctx: AppContext, token: str, body: InviteAcceptIn, ip: str, us
             record_attempt(conn, "invite", keys, False, at)
     if account is None:
         raise ServiceError(*INVITE_INVALID)
-    if account.disabled_at is not None:
-        raise ServiceError(*ON_HOLD)
     check_password(body.password, account.email)
     new_hash = hash_password(body.password)
     with tx(ctx.engine) as conn:
+        # the link must still be open when it is spent: checked and marked used in one transaction
+        at = now()
         invite, account = _open_invite(conn, token, at, lock=True)
         if invite is not None:
             conn.execute(
