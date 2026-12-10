@@ -3,7 +3,7 @@
 import { btn } from "@/components/portal/button";
 import Link from "next/link";
 
-/** Anything unexpected in the client area: a calm page with a way forward, never a stack trace. */
+/** Anything unexpected in the client area: a calm page with a clear way forward. */
 export default function PortalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <div className="mx-auto w-full max-w-[820px] px-5 pb-24 pt-12 sm:px-8 sm:pt-16">

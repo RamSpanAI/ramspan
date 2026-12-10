@@ -7,7 +7,7 @@ const PASS = ["content-type", "content-disposition", "etag", "last-modified", "c
 /**
  * The champion's patch, served from ramspan.com so the Dockerfile in the client portal can ADD it. Streams
  * GET /v1/champions/{version}/artifact from the API with the site's proxy key: same status, same type,
- * and refusals are never cached.
+ * and only successful answers are cached.
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ version: string }> }) {
   const { version } = await params;
