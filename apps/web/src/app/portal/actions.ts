@@ -1,12 +1,6 @@
 "use server";
 
-import {
-  clearSession,
-  clientApi,
-  PortalError,
-  sessionToken,
-  setSession,
-} from "@/lib/portal-api";
+import { clearSession, clientApi, PortalError, sessionToken, setSession } from "@/lib/portal-api";
 import {
   EMAIL_RE,
   passwordProblem,

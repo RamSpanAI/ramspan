@@ -72,7 +72,9 @@ function Choice({
       }
       style={{ boxShadow: "var(--shadow)" }}
     >
-      {primary && <div aria-hidden className="glow pointer-events-none absolute -right-24 -top-24 h-[300px] w-[300px]" />}
+      {primary && (
+        <div aria-hidden className="glow pointer-events-none absolute -right-24 -top-24 h-[300px] w-[300px]" />
+      )}
       <span
         className={
           "relative flex h-12 w-12 items-center justify-center rounded-[14px] " +

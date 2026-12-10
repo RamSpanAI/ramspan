@@ -1,13 +1,7 @@
 "use client";
 
 import { acceptInviteAction, signInAction, signUpAction } from "@/app/portal/actions";
-import {
-  FormAlert,
-  PasswordField,
-  SubmitButton,
-  TextField,
-  useFocusFirstError,
-} from "@/components/portal/form";
+import { FormAlert, PasswordField, SubmitButton, TextField, useFocusFirstError } from "@/components/portal/form";
 import { ArrowRight } from "@/components/portal/icons";
 import { EMAIL_RE, IDLE, passwordProblem, type FormState } from "@/lib/portal-types";
 import Link from "next/link";
@@ -184,8 +178,8 @@ export function SignInForm({ next, email: initialEmail = "" }: { next?: string; 
       <FormAlert state={state.status === "error" ? state : undefined} tone={tone}>
         {state.status === "error" && state.code === "too_many_attempts" ? (
           <>
-            <strong className="font-semibold">Sign-in is paused for this email.</strong> {state.message} This keeps
-            your account safe.
+            <strong className="font-semibold">Sign-in is paused for this email.</strong> {state.message} This keeps your
+            account safe.
           </>
         ) : undefined}
       </FormAlert>

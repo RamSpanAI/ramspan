@@ -1,13 +1,6 @@
 import { CheckIcon } from "@/components/portal/icons";
 import { Pill } from "@/components/ui";
-import {
-  isClosed,
-  reachedIndex,
-  STATUS_LABEL,
-  STEPS,
-  type RequestEvent,
-  type RequestStatus,
-} from "@/lib/portal-types";
+import { isClosed, reachedIndex, STATUS_LABEL, STEPS, type RequestEvent, type RequestStatus } from "@/lib/portal-types";
 import clsx from "clsx";
 
 const TONE: Record<RequestStatus, "neutral" | "info" | "accent" | "ok"> = {
@@ -60,13 +53,7 @@ export function MiniStepper({ status }: { status: RequestStatus }) {
           key={s}
           className={clsx(
             "h-1.5 flex-1 rounded-full",
-            closed
-              ? "bg-surface-3"
-              : i < at
-                ? "bg-accent/70"
-                : i === at
-                  ? "bg-accent"
-                  : "bg-surface-3",
+            closed ? "bg-surface-3" : i < at ? "bg-accent/70" : i === at ? "bg-accent" : "bg-surface-3",
           )}
         />
       ))}
@@ -80,13 +67,7 @@ function progressLabel(status: RequestStatus): string {
 }
 
 /** The full progress stepper: horizontal from tablet width, vertical on phones. */
-export function Stepper({
-  status,
-  events,
-}: {
-  status: RequestStatus;
-  events: RequestEvent[];
-}) {
+export function Stepper({ status, events }: { status: RequestStatus; events: RequestEvent[] }) {
   const closed = isClosed(status);
   const at = reachedIndex(status, events);
   const reachedAt = (s: RequestStatus) => {
@@ -131,7 +112,11 @@ export function Stepper({
                       : "border-line-strong bg-surface text-faint",
               )}
             >
-              {(done && !closed) || (closed && i <= at) ? <CheckIcon size={14} /> : <span className="num font-mono">{i + 1}</span>}
+              {(done && !closed) || (closed && i <= at) ? (
+                <CheckIcon size={14} />
+              ) : (
+                <span className="num font-mono">{i + 1}</span>
+              )}
             </span>
             <div className="min-w-0 pt-0.5 sm:mt-3 sm:pr-3 sm:pt-0">
               <p
@@ -141,9 +126,7 @@ export function Stepper({
                 )}
               >
                 {STATUS_LABEL[s]}
-                <span className="sr-only">
-                  {current ? " (current step)" : done ? " (done)" : " (next)"}
-                </span>
+                <span className="sr-only">{current ? " (current step)" : done ? " (done)" : " (next)"}</span>
               </p>
               {when && !future && (
                 <p className="num mt-0.5 font-mono text-[11.5px] text-faint">

@@ -6,7 +6,8 @@ import { Suspense, type ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: { default: "Client portal", template: "%s · RamSpan clients" },
-  description: "Serve more requests on the GPUs you already run. Tell RamSpan your setup and deploy a verified faster engine.",
+  description:
+    "Serve more requests on the GPUs you already run. Tell RamSpan your setup and deploy a verified faster engine.",
 };
 
 export const dynamic = "force-dynamic";

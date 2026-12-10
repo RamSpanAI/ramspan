@@ -51,7 +51,12 @@ export function UpcomingCall({
         }
       >
         {call.meeting_link ? (
-          <a href={call.meeting_link} target="_blank" rel="noreferrer" className={btn({ variant: "primary", size: "sm" })}>
+          <a
+            href={call.meeting_link}
+            target="_blank"
+            rel="noreferrer"
+            className={btn({ variant: "primary", size: "sm" })}
+          >
             <VideoIcon size={15} />
             Join call
           </a>

@@ -25,8 +25,8 @@ export default async function EditRequestPage({ params }: { params: Promise<{ id
           <div className="rounded-[var(--radius-card)] border border-line bg-surface p-8">
             <p className="text-[16px] font-semibold text-text">This setup is pinned now</p>
             <p className="mt-2 max-w-lg text-[14.5px] leading-relaxed text-muted">
-              Once a request is accepted, its setup stays fixed so every result compares like with like. To change
-              it, book a call or send a new request.
+              Once a request is accepted, its setup stays fixed so every result compares like with like. To change it,
+              book a call or send a new request.
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
               <Link href={`/portal/calls/book?request=${id}`} className={btn({ variant: "primary" })}>

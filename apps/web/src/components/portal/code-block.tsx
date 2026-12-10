@@ -4,7 +4,15 @@ import { CheckIcon, CopyIcon } from "@/components/portal/icons";
 import clsx from "clsx";
 import { useState } from "react";
 
-export function CopyButton({ value, label = "Copy", className }: { value: string; label?: string; className?: string }) {
+export function CopyButton({
+  value,
+  label = "Copy",
+  className,
+}: {
+  value: string;
+  label?: string;
+  className?: string;
+}) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -38,11 +46,7 @@ export function CodeBlock({ title, code, language }: { title: string; code: stri
           {title}
           {language && <span className="ml-2 text-on-band/40">{language}</span>}
         </span>
-        <CopyButton
-          value={code}
-          label={`Copy`}
-          className="text-on-band/70 hover:bg-on-band/10 hover:text-on-band"
-        />
+        <CopyButton value={code} label={`Copy`} className="text-on-band/70 hover:bg-on-band/10 hover:text-on-band" />
       </figcaption>
       <pre className="table-scroll overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] leading-[1.7] text-on-band">
         <code>{code}</code>

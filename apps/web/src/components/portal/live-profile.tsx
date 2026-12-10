@@ -8,11 +8,7 @@ export function CapacityBars({ profile, tone = "surface" }: { profile: ProfileLi
   const peak = Math.max(profile.baseline_rps ?? 0, profile.champion_rps ?? 0, 0.001);
   const rows: [string, number | null, boolean][] = [
     ["Tuned baseline", profile.baseline_rps, false],
-    [
-      profile.champion_version ? `Champion v${profile.champion_version}` : "Champion",
-      profile.champion_rps,
-      true,
-    ],
+    [profile.champion_version ? `Champion v${profile.champion_version}` : "Champion", profile.champion_rps, true],
   ];
   return (
     <ul className="space-y-3.5" aria-label="Requests per second on one GPU">
@@ -59,9 +55,7 @@ export function ProofCard({ profile, className }: { profile: ProfileLive; classN
       <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
         <div className="min-w-0">
           <p className="eyebrow">Live profile</p>
-          <p className="mt-1.5 text-[15px] font-semibold leading-snug tracking-[-0.01em] text-text">
-            {profile.title}
-          </p>
+          <p className="mt-1.5 text-[15px] font-semibold leading-snug tracking-[-0.01em] text-text">{profile.title}</p>
         </div>
         <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-bg px-2.5 py-1 text-[12px] text-muted">
           <span aria-hidden className="live-dot text-ok" />
