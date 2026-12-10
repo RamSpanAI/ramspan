@@ -100,5 +100,5 @@ uv run pytest -m chain_readonly     # read-only queries against the public Bitte
 - `docs/evaluation.md` — the whole evaluation workflow, step by step, and why each step is there
 - `docs/spec/protocol.md` — the protocol, rule by rule
 - `docs/adr/` — architecture decisions and why they were made
-- `docs/guides/` — miner and validator guides
+- `docs/guides/` — miner, validator and client guides
 - `docs/runbooks/` — deployment, backup and recovery, rollback, incidents
