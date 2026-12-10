@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -190,9 +191,25 @@ def create_app(ctx: AppContext | None = None) -> FastAPI:
     return app
 
 
+LINK_PATH = re.compile(r"(/v1/client/invites/)[^/?\s]+")
+
+
+class MaskLinkTokens(logging.Filter):
+    """A client's invitation or sign-in link carries its token in the path; the access log shows it masked."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(LINK_PATH.sub(r"\1…", a) if isinstance(a, str) else a for a in record.args)
+        elif isinstance(record.msg, str):
+            record.msg = LINK_PATH.sub(r"\1…", record.msg)
+        return True
+
+
 def run() -> None:
     import uvicorn
 
-    uvicorn.run(
+    config = uvicorn.Config(
         create_app(), host="127.0.0.1", port=int(os.environ.get("RAMSPAN_API_PORT", "8787")), log_level="info"
     )
+    logging.getLogger("uvicorn.access").addFilter(MaskLinkTokens())  # after uvicorn sets up its logging
+    uvicorn.Server(config).run()
