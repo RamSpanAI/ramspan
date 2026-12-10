@@ -5,8 +5,8 @@ Emails go out after the change has committed, from a background task that runs o
 slow or failed send never delays or undoes the change, and a reset request takes the same time whether or not an
 account uses the address. A send that meets a busy or unavailable email service is tried once more a moment later.
 
-Resend's free plan allows 100 emails a day, shared with the team's own service, so the client API keeps to its
-own daily budget and leaves the rest to the team:
+The Resend account's daily quota is shared with the team's own service, so the client API keeps to its own daily
+budget and leaves the rest to the team:
 
 - password reset links: at most 5 a day for one address and 30 a day in all, counted from every request made
   while email is on, whatever the address, so the answer never tells which addresses have accounts;
