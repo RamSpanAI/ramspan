@@ -162,6 +162,14 @@ function validate(step: number, w: W): Errors {
 
 type Draft = { v: 1; step: number; setup: Partial<Setup>; notes: string; saved_at?: string };
 
+/** GPUs, model and engine handed over by the savings estimate, for a setup still to measure. */
+export type Prefill = Partial<Pick<W, "gpu" | "gpuOther" | "count" | "model" | "engine" | "engineOther">>;
+
+function fromPrefill(p: Prefill): W {
+  const w = { ...EMPTY, ...Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) };
+  return { ...w, quant: /fp8/i.test(w.model) ? "fp8" : "" };
+}
+
 function readDraft(): Draft | null {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
@@ -176,7 +184,11 @@ function readDraft(): Draft | null {
 const noop = () => () => {};
 
 /** Renders a quiet placeholder on the server and during hydration, then the wizard with its saved draft. */
-export function RequestWizard(props: { options: Options; edit?: { id: string; setup: Setup; notes: string } }) {
+export function RequestWizard(props: {
+  options: Options;
+  edit?: { id: string; setup: Setup; notes: string };
+  prefill?: Prefill;
+}) {
   const ready = useSyncExternalStore(
     noop,
     () => true,
@@ -192,11 +204,26 @@ export function RequestWizard(props: { options: Options; edit?: { id: string; se
   return <Wizard {...props} />;
 }
 
-function Wizard({ options, edit }: { options: Options; edit?: { id: string; setup: Setup; notes: string } }) {
+function Wizard({
+  options,
+  edit,
+  prefill,
+}: {
+  options: Options;
+  edit?: { id: string; setup: Setup; notes: string };
+  prefill?: Prefill;
+}) {
   const router = useRouter();
-  const [restored] = useState(() => (edit ? null : readDraft()));
+  const filled = !edit && Boolean(prefill);
+  const [restored] = useState(() => (edit || filled ? null : readDraft()));
   const [w, setW] = useState<W>(() =>
-    edit ? fromSetup(edit.setup, edit.notes) : restored ? fromSetup(restored.setup, restored.notes) : EMPTY,
+    edit
+      ? fromSetup(edit.setup, edit.notes)
+      : prefill
+        ? fromPrefill(prefill)
+        : restored
+          ? fromSetup(restored.setup, restored.notes)
+          : EMPTY,
   );
   const [step, setStep] = useState(() => (edit ? REVIEW : Math.min(Math.max(restored?.step ?? 1, 1), REVIEW)));
   const [visited, setVisited] = useState(() => (edit ? REVIEW : (restored?.step ?? 1)));
@@ -316,6 +343,16 @@ function Wizard({ options, edit }: { options: Options; edit?: { id: string; setu
           >
             Start over
           </button>
+        </div>
+      )}
+
+      {filled && step <= 4 && !match && (
+        <div className="mt-6 flex items-start gap-3 rounded-[var(--radius-sm)] border border-line bg-surface-2/70 px-4 py-3 text-[14px]">
+          <CheckIcon size={16} className="mt-0.5 shrink-0 text-ok" />
+          <span className="text-muted">
+            Your GPUs, model and engine are filled in from your savings estimate. Add your traffic and goals, and
+            we&apos;ll measure this setup.
+          </span>
         </div>
       )}
 
