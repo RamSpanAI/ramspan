@@ -65,6 +65,7 @@ const FLASH: Record<string, string> = {
   withdrawn: "Request withdrawn. It's in your closed requests.",
   cancelled: "Call cancelled. Book another whenever it suits you.",
   signed_out: "You're signed out. See you soon.",
+  password: "Your new password is set. Other browsers signed in to your account are signed out.",
 };
 
 /** Shows the toast a redirect asked for (?flash=sent) once, then tidies the address. */

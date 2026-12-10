@@ -12,6 +12,7 @@ import {
   type Account,
   type Booking,
   type BookingSettings,
+  type Invite,
   type Options,
   type RequestDetail,
   type RequestSummary,
@@ -213,7 +214,7 @@ export async function getSlots(): Promise<{ settings: BookingSettings; slots: Sl
   return clientApi("GET", `/booking?from=${from}`, { session: false });
 }
 
-export async function getInvite(token: string): Promise<{ email: string; name: string; company: string } | null> {
+export async function getInvite(token: string): Promise<Invite | null> {
   try {
     return await clientApi("GET", `/invites/${encodeURIComponent(token)}`, { session: false });
   } catch (e) {

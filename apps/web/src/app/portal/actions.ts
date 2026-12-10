@@ -135,9 +135,31 @@ export async function signOutAction(): Promise<void> {
   redirect("/portal?signed_out=1");
 }
 
+/** Asks for a new sign-in link. The answer reads the same for every address, so nobody learns which have accounts. */
+export async function passwordHelpAction(_: FormState, form: FormData): Promise<FormState> {
+  const email = text(form, "email");
+  if (!EMAIL_RE.test(email)) return invalid({ email: "Enter the email you signed up with." });
+  try {
+    await clientApi("POST", "/password-help", { session: false, body: { email } });
+  } catch (e) {
+    if (e instanceof PortalError && e.code === "too_many_attempts") {
+      const wait = e.retryAfter ? `Try again in ${minutes(e.retryAfter)}.` : e.message;
+      return {
+        status: "error",
+        code: e.code,
+        message: `We already have a few requests for this email. ${wait}`,
+        at: Date.now(),
+      };
+    }
+    return await failed(e);
+  }
+  return { status: "ok", data: { email }, at: Date.now() };
+}
+
 export async function acceptInviteAction(token: string, _: FormState, form: FormData): Promise<FormState> {
   const password = String(form.get("password") ?? "");
   const email = text(form, "email");
+  const reset = text(form, "reset") === "1";
   const pw = passwordProblem(password, email);
   if (pw) return invalid({ password: pw });
   try {
@@ -151,7 +173,7 @@ export async function acceptInviteAction(token: string, _: FormState, form: Form
     if (e instanceof PortalError && e.code === "weak_password") return await failed(e, { password: e.message });
     return await failed(e);
   }
-  redirect("/portal/welcome");
+  redirect(reset ? "/portal?flash=password" : "/portal/welcome");
 }
 
 /* ── Account ─────────────────────────────────────────────────────────────────────────────────────── */

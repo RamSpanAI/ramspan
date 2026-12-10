@@ -1,8 +1,8 @@
 "use client";
 
-import { acceptInviteAction, signInAction, signUpAction } from "@/app/portal/actions";
+import { acceptInviteAction, passwordHelpAction, signInAction, signUpAction } from "@/app/portal/actions";
 import { FormAlert, PasswordField, SubmitButton, TextField, useFocusFirstError } from "@/components/portal/form";
-import { ArrowRight } from "@/components/portal/icons";
+import { ArrowRight, CheckIcon } from "@/components/portal/icons";
 import { EMAIL_RE, IDLE, passwordProblem, type FormState } from "@/lib/portal-types";
 import Link from "next/link";
 import { useActionState, useRef, useState, type FormEvent } from "react";
@@ -208,6 +208,14 @@ export function SignInForm({ next, email: initialEmail = "" }: { next?: string; 
         }}
         error={errs.error("password")}
         autoComplete="current-password"
+        aside={
+          <Link
+            href={`/portal/forgot${EMAIL_RE.test(email.trim()) ? `?email=${encodeURIComponent(email.trim())}` : ""}`}
+            className="link text-[13px] font-normal"
+          >
+            Forgot password?
+          </Link>
+        }
       />
       <div className="pt-2">
         <SubmitButton block pending="Signing in…">
@@ -224,7 +232,7 @@ export function SignInForm({ next, email: initialEmail = "" }: { next?: string; 
   );
 }
 
-export function InviteForm({ token, email }: { token: string; email: string }) {
+export function InviteForm({ token, email, reset = false }: { token: string; email: string; reset?: boolean }) {
   const [state, action] = useActionState(acceptInviteAction.bind(null, token), IDLE);
   const form = useRef<HTMLFormElement>(null);
   useFocusFirstError(state, form);
@@ -246,11 +254,12 @@ export function InviteForm({ token, email }: { token: string; email: string }) {
       className="space-y-5"
     >
       <input type="hidden" name="email" value={email} />
+      {reset && <input type="hidden" name="reset" value="1" />}
       {/* lets the browser save the password under the right account */}
       <input type="email" name="username" value={email} autoComplete="username" readOnly hidden />
       <FormAlert state={state} />
       <PasswordField
-        label="Choose a password"
+        label={reset ? "Choose a new password" : "Choose a password"}
         value={password}
         onChange={(x) => {
           setPassword(x);
@@ -263,10 +272,94 @@ export function InviteForm({ token, email }: { token: string; email: string }) {
         hint="Different from your email. A short phrase you'll remember works well."
       />
       <div className="pt-2">
-        <SubmitButton block pending="Setting up your account…">
-          Set password and continue <ArrowRight size={17} />
+        <SubmitButton block pending={reset ? "Saving your password…" : "Setting up your account…"}>
+          {reset ? "Save password and sign in" : "Set password and continue"} <ArrowRight size={17} />
         </SubmitButton>
       </div>
+    </form>
+  );
+}
+
+/** Forgotten password: the email goes to the RamSpan team, who send a new sign-in link to it. */
+export function ForgotForm({ email: initialEmail = "" }: { email?: string }) {
+  const [state, action] = useActionState(passwordHelpAction, IDLE);
+  const form = useRef<HTMLFormElement>(null);
+  useFocusFirstError(state, form);
+  const [email, setEmail] = useState(initialEmail);
+  const errs = useErrors(state);
+  if (state.status === "ok") {
+    const sent = String(state.data?.email ?? email);
+    return (
+      <div className="space-y-6" role="status" aria-live="polite">
+        <div className="flex items-start gap-3.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+          <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ok-quiet text-ok">
+            <CheckIcon size={17} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[15.5px] font-semibold text-text">Your request is with the team</p>
+            <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted">
+              The RamSpan team will send a new sign-in link to{" "}
+              <span className="break-all font-medium text-text">{sent}</span>, usually within one working day. The
+              link lets you choose a new password.
+            </p>
+          </div>
+        </div>
+        <p className="text-[14px] leading-relaxed text-muted">
+          Remembered it after all?{" "}
+          <Link href={`/portal/signin?email=${encodeURIComponent(sent)}`} className="link font-medium">
+            Sign in
+          </Link>
+        </p>
+      </div>
+    );
+  }
+  return (
+    <form
+      ref={form}
+      action={action}
+      noValidate
+      onSubmit={(e) => {
+        const problem = EMAIL_RE.test(email.trim()) ? undefined : "Enter the email you signed up with.";
+        errs.set("email", problem);
+        if (problem) {
+          e.preventDefault();
+          form.current?.querySelector<HTMLInputElement>("[name=email]")?.focus();
+        }
+      }}
+      className="space-y-5"
+    >
+      <FormAlert
+        state={state.status === "error" && state.code !== "invalid_input" ? state : undefined}
+        tone={state.code === "too_many_attempts" ? "warn" : "danger"}
+      />
+      <TextField
+        label="Work email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        inputMode="email"
+        spellCheck={false}
+        autoCapitalize="none"
+        value={email}
+        onChange={(x) => {
+          setEmail(x);
+          errs.edit("email");
+        }}
+        error={errs.error("email")}
+        hint="The email you sign in with."
+        required
+        autoFocus={!initialEmail}
+      />
+      <div className="pt-2">
+        <SubmitButton block pending="Sending…">
+          Ask for a new sign-in link <ArrowRight size={17} />
+        </SubmitButton>
+      </div>
+      <p className="text-center text-[14px] text-muted">
+        <Link href="/portal/signin" className="link font-medium">
+          Back to sign in
+        </Link>
+      </p>
     </form>
   );
 }
