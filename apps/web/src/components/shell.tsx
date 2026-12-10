@@ -1,19 +1,22 @@
 "use client";
 
 import { ThemeToggle } from "@/components/client";
+import { ACCOUNT_LINKS, AccountMenu, Avatar, type NavAccount } from "@/components/portal/account-menu";
+import { signOutAction } from "@/app/portal/actions";
 import { REPO_URL, WHITEPAPER_PDF } from "@/lib/site";
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-// The site is public and read-only: miners submit with the ramspan-miner command line, and validators
-// set weights with ramspan-validator, so there is nothing to sign in to here.
+// Miners submit with the ramspan-miner command line and validators set weights with ramspan-validator;
+// the one signed-in area is the client portal under /portal.
 const NAV = [
   { href: "/", label: "Overview" },
   { href: "/dashboard", label: "Dashboard" },
   { href: "/docs", label: "Docs" },
   { href: "/status", label: "Status" },
+  { href: "/portal", label: "Clients" },
 ] as const;
 
 export function Wordmark({ className, size = 21 }: { className?: string; size?: number }) {
@@ -54,7 +57,7 @@ export function Logomark({ size = 28, title = "RamSpan" }: { size?: number; titl
   );
 }
 
-export function TopNav() {
+export function TopNav({ account }: { account?: NavAccount | null }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const isActive = (href: string) => path === href || (href !== "/" && path.startsWith(href));
@@ -100,6 +103,7 @@ export function TopNav() {
               <GitHubIcon />
             </a>
             <ThemeToggle />
+            {account && <AccountMenu account={account} />}
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
@@ -134,6 +138,42 @@ export function TopNav() {
               </li>
             ))}
           </ul>
+          {account && (
+            <div className="mt-3 border-t border-line pt-3">
+              <div className="flex items-center gap-3 px-3 pb-2">
+                <Avatar name={account.name} size={34} />
+                <div className="min-w-0">
+                  <p className="truncate text-[14px] font-semibold text-text">{account.name}</p>
+                  <p className="truncate text-[12.5px] text-muted">{account.company}</p>
+                </div>
+              </div>
+              <ul className="grid gap-0.5">
+                {ACCOUNT_LINKS.map(({ href, label }) => (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      onClick={() => setOpen(false)}
+                      aria-current={path === href ? "page" : undefined}
+                      className="flex items-center justify-between rounded-[var(--radius-sm)] px-3 py-3 text-[16px] text-muted hover:bg-surface-2 hover:text-text aria-[current=page]:bg-surface-2 aria-[current=page]:text-text"
+                    >
+                      {label}
+                      <span aria-hidden className="text-faint">→</span>
+                    </Link>
+                  </li>
+                ))}
+                <li>
+                  <form action={signOutAction}>
+                    <button
+                      type="submit"
+                      className="flex w-full items-center justify-between rounded-[var(--radius-sm)] px-3 py-3 text-left text-[16px] text-muted hover:bg-surface-2 hover:text-text"
+                    >
+                      Sign out
+                    </button>
+                  </form>
+                </li>
+              </ul>
+            </div>
+          )}
         </nav>
       )}
     </header>
