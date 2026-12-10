@@ -17,10 +17,19 @@ import {
 import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 
 const DRAFT_KEY = "rs-portal-draft-v1";
-const STEP_NAMES = ["GPUs", "Model and engine", "Traffic", "Goals"] as const;
+const STEP_NAMES = ["GPUs", "Model & engine", "Traffic", "Goals"] as const;
 const REVIEW = 5;
 
 /** The wizard's working copy: strings for every text box, so half-typed numbers survive. */
@@ -143,8 +152,10 @@ function validate(step: number, w: W): Errors {
   }
   if (step === 4) {
     if (!w.priority) e.priority = "Choose what matters most.";
-    if (w.ttft.trim() && !wholeIn(w.ttft, 1, 600_000)) e.ttft = "Enter milliseconds as a whole number, or leave it empty.";
-    if (w.tps.trim() && !wholeIn(w.tps, 1, 100_000)) e.tps = "Enter tokens per second as a whole number, or leave it empty.";
+    if (w.ttft.trim() && !wholeIn(w.ttft, 1, 600_000))
+      e.ttft = "Enter milliseconds as a whole number, or leave it empty.";
+    if (w.tps.trim() && !wholeIn(w.tps, 1, 100_000))
+      e.tps = "Enter tokens per second as a whole number, or leave it empty.";
   }
   return e;
 }
@@ -166,7 +177,11 @@ const noop = () => () => {};
 
 /** Renders a quiet placeholder on the server and during hydration, then the wizard with its saved draft. */
 export function RequestWizard(props: { options: Options; edit?: { id: string; setup: Setup; notes: string } }) {
-  const ready = useSyncExternalStore(noop, () => true, () => false);
+  const ready = useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
   if (!ready)
     return (
       <div className="mt-8 space-y-4" aria-hidden>
@@ -192,15 +207,11 @@ function Wizard({ options, edit }: { options: Options; edit?: { id: string; setu
   const [pending, start] = useTransition();
   const heading = useRef<HTMLHeadingElement>(null);
   const top = useRef<HTMLDivElement>(null);
-  const firstRender = useRef(true);
+  const touched = useRef(false);
 
-  // autosave the draft (new requests only)
+  // autosave the draft (new requests only), once the person has changed something
   useEffect(() => {
-    if (edit) return;
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
+    if (edit || !touched.current) return;
     const t = setTimeout(() => {
       const at = new Date().toISOString();
       try {
@@ -217,11 +228,13 @@ function Wizard({ options, edit }: { options: Options; edit?: { id: string; setu
   }, [w, step, edit]);
 
   const set = <K extends keyof W>(k: K, v: W[K]) => {
+    touched.current = true;
     setW((x) => ({ ...x, [k]: v }));
     if (errors[k]) setErrors((e) => ({ ...e, [k]: undefined }));
   };
 
   const go = (n: number) => {
+    touched.current = true;
     setStep(n);
     setVisited((v) => Math.max(v, n));
     setErrors({});
@@ -237,7 +250,9 @@ function Wizard({ options, edit }: { options: Options; edit?: { id: string; setu
     if (Object.values(found).some(Boolean)) {
       setErrors(found);
       requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>("[data-wizard] [aria-invalid='true'], [data-wizard] [data-invalid='true']")?.focus(),
+        document
+          .querySelector<HTMLElement>("[data-wizard] [aria-invalid='true'], [data-wizard] [data-invalid='true']")
+          ?.focus(),
       );
       return;
     }
@@ -261,12 +276,14 @@ function Wizard({ options, edit }: { options: Options; edit?: { id: string; setu
           try {
             localStorage.removeItem(DRAFT_KEY);
           } catch {
-            /* nothing to clear */
+            /* the draft is already gone */
           }
         }
         router.push(`/portal/requests/${out.id}?flash=${edit ? "saved" : "sent"}`);
       } else if (out.code === "signed_out") {
-        router.push(`/portal/signin?next=${encodeURIComponent(edit ? `/portal/requests/${edit.id}/edit` : "/portal/requests/new")}&ended=1`);
+        router.push(
+          `/portal/signin?next=${encodeURIComponent(edit ? `/portal/requests/${edit.id}/edit` : "/portal/requests/new")}&ended=1`,
+        );
       } else {
         setSubmitError(out.message);
       }
@@ -293,7 +310,7 @@ function Wizard({ options, edit }: { options: Options; edit?: { id: string; setu
               try {
                 localStorage.removeItem(DRAFT_KEY);
               } catch {
-                /* nothing stored */
+                /* the draft is already gone */
               }
             }}
           >
@@ -306,13 +323,25 @@ function Wizard({ options, edit }: { options: Options; edit?: { id: string; setu
 
       {step <= 4 ? (
         <form onSubmit={next} noValidate className="mt-6">
-          <div className="rounded-[var(--radius-card)] border border-line bg-surface" style={{ boxShadow: "var(--shadow)" }}>
+          <div
+            className="rounded-[var(--radius-card)] border border-line bg-surface"
+            style={{ boxShadow: "var(--shadow)" }}
+          >
             <div className="border-b border-line px-6 py-5 sm:px-8 sm:py-6">
-              <p className="eyebrow">
-                Step {step} of 4
-              </p>
-              <h2 ref={heading} tabIndex={-1} className="font-display mt-2 text-[26px] leading-tight text-text outline-none sm:text-[30px]">
-                {["Which GPUs do you serve on?", "Model and engine", "What does your traffic look like?", "What should improve?"][step - 1]}
+              <p className="eyebrow">Step {step} of 4</p>
+              <h2
+                ref={heading}
+                tabIndex={-1}
+                className="font-display mt-2 text-[26px] leading-tight text-text outline-none sm:text-[30px]"
+              >
+                {
+                  [
+                    "Which GPUs do you serve on?",
+                    "Model and engine",
+                    "What does your traffic look like?",
+                    "What should improve?",
+                  ][step - 1]
+                }
               </h2>
               <p className="mt-1.5 text-[14.5px] text-muted">
                 {
@@ -385,9 +414,7 @@ function Progress({ step, visited, onGo }: { step: number; visited: number; onGo
       <div className="sm:hidden">
         <div className="flex items-baseline justify-between text-[13px]">
           <span className="font-medium text-text">{all[step - 1]}</span>
-          <span className="num font-mono text-faint">
-            {Math.min(step, 4)} / 4
-          </span>
+          <span className="num font-mono text-faint">{Math.min(step, 4)} / 4</span>
         </div>
         <div className="mt-2 grid grid-cols-5 gap-1.5" aria-hidden>
           {all.map((_, i) => (
@@ -409,7 +436,7 @@ function Progress({ step, visited, onGo }: { step: number; visited: number; onGo
                 onClick={() => onGo(n)}
                 aria-current={current ? "step" : undefined}
                 className={clsx(
-                  "group inline-flex min-w-0 items-center gap-2.5 rounded-full py-1 pl-1 pr-3 text-[13.5px] transition-colors",
+                  "group inline-flex shrink-0 items-center gap-2.5 rounded-full py-1 pl-1 pr-3 text-[13.5px] transition-colors",
                   reachable ? "hover:bg-surface-2" : "cursor-default",
                 )}
               >
@@ -425,12 +452,20 @@ function Progress({ step, visited, onGo }: { step: number; visited: number; onGo
                 >
                   {done ? <CheckIcon size={14} /> : <span className="num font-mono">{n}</span>}
                 </span>
-                <span className={clsx("truncate", current ? "font-semibold text-text" : done ? "text-text" : "text-muted")}>
+                <span
+                  className={clsx(
+                    "whitespace-nowrap",
+                    current ? "font-semibold text-text" : done ? "text-text" : "text-muted",
+                  )}
+                >
                   {name}
                 </span>
               </button>
               {n < all.length && (
-                <span aria-hidden className={clsx("h-[2px] min-w-4 flex-1 rounded-full", n < step ? "bg-accent/60" : "bg-line")} />
+                <span
+                  aria-hidden
+                  className={clsx("h-[2px] min-w-4 flex-1 rounded-full", n < step ? "bg-accent/60" : "bg-line")}
+                />
               )}
             </li>
           );
@@ -543,7 +578,8 @@ function OptionCard({
   return (
     <label
       className={clsx(
-        "group relative flex cursor-pointer items-start gap-3 rounded-[12px] border bg-surface px-4 py-3.5 transition-[border-color,background-color,box-shadow] duration-150 has-[:focus-visible]:shadow-[var(--focus)]",
+        "group relative flex cursor-pointer gap-3 rounded-[12px] border bg-surface px-4 py-3.5 transition-[border-color,background-color,box-shadow] duration-150 has-[:focus-visible]:shadow-[var(--focus)]",
+        hint ? "items-start" : "items-center",
         checked
           ? "border-accent bg-accent-quiet/50 shadow-[inset_0_0_0_1px_var(--accent)]"
           : invalid
@@ -562,7 +598,8 @@ function OptionCard({
       <span
         aria-hidden
         className={clsx(
-          "mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center border transition-colors",
+          "flex h-[18px] w-[18px] shrink-0 items-center justify-center border transition-colors",
+          hint && "mt-0.5",
           type === "radio" ? "rounded-full" : "rounded-[5px]",
           checked ? "border-accent bg-accent text-on-accent" : "border-line-strong bg-surface",
         )}
@@ -608,7 +645,8 @@ function gpuName(label: string): string {
 
 function StepGpus({ w, set, errors, options }: StepProps) {
   const count = int(w.count) ?? 0;
-  const bump = (d: number) => set("count", String(Math.min(100_000, Math.max(1, (Number.isFinite(count) ? count : 0) + d))));
+  const bump = (d: number) =>
+    set("count", String(Math.min(100_000, Math.max(1, (Number.isFinite(count) ? count : 0) + d))));
   return (
     <>
       <ChoiceGroup legend="GPU model" error={errors.gpu}>
@@ -749,20 +787,15 @@ function StepModel({ w, set, errors, options }: StepProps) {
         error={errors.context}
         placeholder="e.g. 32768"
         hint="In tokens: the engine's max model length, if you set one."
-        className="sm:max-w-[280px]"
+        className="sm:max-w-[360px]"
       />
       <div className="border-t border-line pt-8">
         <ChoiceGroup legend="Serving engine" error={errors.engine}>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+          <div className="flex flex-wrap gap-2">
             {options.engines.map((e) => (
-              <OptionCard
-                key={e.id}
-                name="engine"
-                checked={w.engine === e.id}
-                onChange={() => set("engine", e.id)}
-                title={e.label}
-                invalid={Boolean(errors.engine)}
-              />
+              <Chip key={e.id} name="engine" checked={w.engine === e.id} onChange={() => set("engine", e.id)}>
+                {e.label}
+              </Chip>
             ))}
           </div>
         </ChoiceGroup>
@@ -805,7 +838,11 @@ function Presets({
   label: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="mt-2.5 inline-flex rounded-[var(--radius-sm)] border border-line bg-surface-2/60 p-1">
+    <div
+      role="group"
+      aria-label={label}
+      className="mt-2.5 inline-flex rounded-[var(--radius-sm)] border border-line bg-surface-2/60 p-1"
+    >
       {presets.map(([name, n]) => {
         const on = int(value) === n;
         return (
@@ -1006,7 +1043,9 @@ function Toggle({
             )}
           />
         </span>
-        <span className="text-[14px] text-text">{checked ? "Yes, conversations have several turns" : "No, mostly single requests"}</span>
+        <span className="text-[14px] text-text">
+          {checked ? "Yes, conversations have several turns" : "No, mostly single requests"}
+        </span>
       </button>
       <p id={`${id}-h`} className="mt-1.5 text-[13px] leading-snug text-muted">
         {hint}
@@ -1036,7 +1075,9 @@ function StepGoals({ w, set, errors, options }: StepProps) {
         <p className="text-[14px] font-medium text-text">
           Latency targets <span className="font-normal text-faint">(optional)</span>
         </p>
-        <p className="mt-1 text-[13px] text-muted">Targets a faster engine must keep. Leave them empty if you have none yet.</p>
+        <p className="mt-1 text-[13px] text-muted">
+          Targets a faster engine must keep. Leave them empty if you have none yet.
+        </p>
         <div className="mt-4 grid gap-7 md:grid-cols-2">
           <NumberWithUnit
             label="Time to first token"
@@ -1104,12 +1145,17 @@ function Review({
   const engine = w.engine === "other" ? w.engineOther : labelOf(options.engines, w.engine);
   const n = (v: number | null | undefined) => (v === null || v === undefined ? null : v.toLocaleString("en-US"));
   const sections: { step: number; title: string; rows: [string, ReactNode][] }[] = [
-    { step: 1, title: "GPUs", rows: [["GPUs", `${n(s.gpu.count)} × ${gpu}`]] },
+    { step: 1, title: "GPUs", rows: [["Fleet", `${n(s.gpu.count)} × ${gpu}`]] },
     {
       step: 2,
       title: "Model and engine",
       rows: [
-        ["Model", <span key="m" className="break-all font-mono text-[13.5px]">{s.model.name}</span>],
+        [
+          "Model",
+          <span key="m" className="break-all font-mono text-[13.5px]">
+            {s.model.name}
+          </span>,
+        ],
         ["Quantization", labelOf(options.quantizations, w.quant)],
         ["Longest context", s.model.context_tokens ? `${n(s.model.context_tokens)} tokens` : "Not set"],
         ["Engine", [engine, s.engine.version].filter(Boolean).join(" ")],
@@ -1132,20 +1178,39 @@ function Review({
         ["Priority", labelOf(options.priorities, w.priority)],
         [
           "Latency targets",
-          [s.goals.ttft_ms ? `first token within ${n(s.goals.ttft_ms)} ms` : null, s.goals.tokens_per_s ? `${n(s.goals.tokens_per_s)} tokens/s streaming` : null]
+          [
+            s.goals.ttft_ms ? `First token within ${n(s.goals.ttft_ms)} ms` : null,
+            s.goals.tokens_per_s ? `${n(s.goals.tokens_per_s)} tokens/s streaming` : null,
+          ]
             .filter(Boolean)
             .join(" · ") || "None set",
         ],
-        ["Notes", w.notes.trim() ? <span key="n" className="whitespace-pre-line">{w.notes.trim()}</span> : "None"],
+        [
+          "Notes",
+          w.notes.trim() ? (
+            <span key="n" className="whitespace-pre-line">
+              {w.notes.trim()}
+            </span>
+          ) : (
+            "None"
+          ),
+        ],
       ],
     },
   ];
   return (
     <div className="mt-6">
-      <div className="rounded-[var(--radius-card)] border border-line bg-surface" style={{ boxShadow: "var(--shadow)" }}>
+      <div
+        className="rounded-[var(--radius-card)] border border-line bg-surface"
+        style={{ boxShadow: "var(--shadow)" }}
+      >
         <div className="border-b border-line px-6 py-5 sm:px-8 sm:py-6">
           <p className="eyebrow">{edit ? "Your changes" : "Last step"}</p>
-          <h2 ref={headingRef} tabIndex={-1} className="font-display mt-2 text-[26px] leading-tight text-text outline-none sm:text-[30px]">
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-display mt-2 text-[26px] leading-tight text-text outline-none sm:text-[30px]"
+          >
             {edit ? "Check your changes" : "Review and send"}
           </h2>
           <p className="mt-1.5 text-[14.5px] text-muted">
