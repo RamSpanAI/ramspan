@@ -265,7 +265,9 @@ export async function withdrawRequestAction(id: string, _: FormState, form: Form
 
 /* ── Calls ───────────────────────────────────────────────────────────────────────────────────────── */
 
-export type BookResult = { ok: true; booking: Booking } | { ok: false; code: string; message: string };
+export type BookResult =
+  | { ok: true; booking: Booking; email?: CallEmail }
+  | { ok: false; code: string; message: string };
 
 export async function bookCallAction(input: {
   starts_at: string;
@@ -276,10 +278,12 @@ export async function bookCallAction(input: {
 }): Promise<BookResult> {
   try {
     const out = input.reschedule
-      ? await clientApi<{ booking: Booking }>("POST", `/bookings/${encodeURIComponent(input.reschedule)}/reschedule`, {
-          body: { starts_at: input.starts_at },
-        })
-      : await clientApi<{ booking: Booking }>("POST", "/bookings", {
+      ? await clientApi<{ booking: Booking; email?: CallEmail }>(
+          "POST",
+          `/bookings/${encodeURIComponent(input.reschedule)}/reschedule`,
+          { body: { starts_at: input.starts_at } },
+        )
+      : await clientApi<{ booking: Booking; email?: CallEmail }>("POST", "/bookings", {
           body: {
             starts_at: input.starts_at,
             topic: input.topic.trim() || undefined,
@@ -287,7 +291,7 @@ export async function bookCallAction(input: {
             client_timezone: input.client_timezone,
           },
         });
-    return { ok: true, booking: out.booking };
+    return { ok: true, booking: out.booking, email: out.email };
   } catch (e) {
     if (e instanceof PortalError && e.code === "signed_out") await clearSession();
     if (e instanceof PortalError) return { ok: false, code: e.code, message: e.message };
