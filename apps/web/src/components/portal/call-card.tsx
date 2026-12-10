@@ -63,7 +63,8 @@ export function UpcomingCall({
         ) : null}
         <AddToCalendar call={call} />
         {changeable && (
-          <>
+          // the two changes wrap together, so neither sits alone on a line
+          <span className="flex items-center gap-1">
             <Link href={`/portal/calls/book?reschedule=${call.id}`} className={btn({ variant: "quiet", size: "sm" })}>
               Reschedule
             </Link>
@@ -84,7 +85,7 @@ export function UpcomingCall({
               reasonLabel="Anything we should know?"
               reasonPlaceholder="A short note for the team"
             />
-          </>
+          </span>
         )}
       </div>
       {!call.meeting_link && (
