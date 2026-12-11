@@ -68,7 +68,6 @@ export default async function StatusPage() {
       </Card>
     );
   }
-  const ready = s.workers.filter((w) => w.safe_and_ready).length;
   const open = s.incidents.filter((i) => !i.resolved_at);
   return (
     <div className="min-w-0 space-y-8">
@@ -79,15 +78,7 @@ export default async function StatusPage() {
         actions={<AutoRefresh seconds={8} />}
       />
 
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <Stat
-            label="Evaluation"
-            value={ready > 0 ? "available" : "unavailable"}
-            tone={ready > 0 ? "ok" : "warn"}
-            hint={`${ready} of ${s.workers.length} workers safe and ready`}
-          />
-        </Card>
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <Card>
           <Stat
             label="Chain reads"
@@ -129,31 +120,11 @@ export default async function StatusPage() {
 
       <Card title="Workers">
         <Table
-          head={[
-            "Worker",
-            "Online",
-            "Safe and ready",
-            "Provider",
-            "Untrusted code",
-          ]}
+          head={["Worker", "Provider", "Untrusted code"]}
         >
           {s.workers.map((w) => (
             <tr key={w.id}>
               <Td>{w.id}</Td>
-              <Td>
-                {w.online ? (
-                  <Pill tone="ok">online</Pill>
-                ) : (
-                  <Pill tone="warn">offline</Pill>
-                )}
-              </Td>
-              <Td>
-                {w.safe_and_ready ? (
-                  <Pill tone="ok">ready</Pill>
-                ) : (
-                  <Pill tone="danger">not ready</Pill>
-                )}
-              </Td>
               <Td>{w.provider}</Td>
               <Td>
                 {w.untrusted_code_isolation ? (
