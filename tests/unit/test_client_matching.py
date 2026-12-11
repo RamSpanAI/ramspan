@@ -126,6 +126,8 @@ def test_the_form_keeps_each_workload_once_and_fills_defaults():
     s = setup(traffic={"workloads": ["chat", "rag", "chat"]})
     assert s["traffic"]["workloads"] == ["chat", "rag"]
     assert s["traffic"]["multi_turn"] is False and s["goals"]["priority"] == "more_requests"
+    assert s["goals"]["target_gain_pct"] is None
+    assert setup(goals={"target_gain_pct": 25})["goals"]["target_gain_pct"] == 25
 
 
 @pytest.mark.parametrize(
@@ -145,6 +147,9 @@ def test_the_form_keeps_each_workload_once_and_fills_defaults():
         {"traffic": {"peak_rps": 0}},
         {"goals": {"priority": "cheapest"}},
         {"goals": {"ttft_ms": 0}},
+        {"goals": {"target_gain_pct": 4}},
+        {"goals": {"target_gain_pct": 301}},
+        {"goals": {"target_gain_pct": 12.5}},
     ],
 )
 def test_the_form_refuses_values_out_of_range(over):

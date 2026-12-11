@@ -641,6 +641,8 @@ def password_help(
 #
 # A client describes a setup (GPUs, model, engine, traffic, goals) and asks for a profile of it. A setup that runs
 # on a live profile's GPU, model and engine matches it at once, and the client then sees that profile's results.
+# The goals may name a target improvement; the team confirms it with the client on a call and records the agreed
+# target on the request.
 
 STATUS_LABELS = {
     "submitted": "Received",
@@ -732,6 +734,11 @@ QuantizationId = Literal["bf16", "fp8", "int8", "int4", "other"]
 EngineId = Literal["vllm", "sglang", "tensorrt_llm", "tgi", "other"]
 WorkloadId = Literal["chat", "rag", "agents", "code", "batch", "other"]
 PriorityId = Literal["more_requests", "lower_latency", "lower_cost"]
+# a target improvement, in whole percent of extra capacity
+TARGET_MIN, TARGET_MAX = 5, 300
+# in a request's setup, next to what the client described: the target the RamSpan team agreed with the client,
+# {"gain_pct": 25, "at": "<UTC time>", "by": "<name>"}. The client's own edits keep it.
+AGREED_TARGET = "agreed_target"
 
 
 def _blank_to_none(v):
@@ -777,6 +784,8 @@ class GoalsIn(BaseModel):
     priority: PriorityId = "more_requests"
     ttft_ms: int | None = Field(None, ge=1, le=600_000)
     tokens_per_s: int | None = Field(None, ge=1, le=1_000_000)
+    # the extra capacity the client aims for on the same GPUs, in whole percent (25 means +25%)
+    target_gain_pct: int | None = Field(None, ge=TARGET_MIN, le=TARGET_MAX)
 
 
 class Setup(BaseModel):
@@ -1104,6 +1113,18 @@ def request_summary(r) -> dict:
     }
 
 
+def agreed_target(setup: dict) -> dict | None:
+    """The target agreed with the client, as the portal shows it: its percent and when it was agreed."""
+    agreed = setup.get(AGREED_TARGET)
+    if not isinstance(agreed, dict):
+        return None
+    pct = agreed.get("gain_pct")
+    if not isinstance(pct, int) or isinstance(pct, bool) or not TARGET_MIN <= pct <= TARGET_MAX:
+        return None
+    at = agreed.get("at")
+    return {"gain_pct": pct, "at": at if isinstance(at, str) else None}
+
+
 def request_detail(ctx: AppContext, conn: Connection, r) -> dict:
     events = conn.execute(
         select(profile_request_events)
@@ -1117,7 +1138,8 @@ def request_detail(ctx: AppContext, conn: Connection, r) -> dict:
     return {
         **request_summary(r),
         "status_note": note,
-        "setup": r.setup,
+        "setup": {k: v for k, v in r.setup.items() if k != AGREED_TARGET},
+        "agreed_target": agreed_target(r.setup),
         "notes": r.notes,
         "events": [
             {
@@ -1204,6 +1226,8 @@ def edit_request(ctx: AppContext, client: Client, request_id: str, body: Request
         values: dict = {"updated_at": at}
         if "setup" in sent and body.setup is not None:
             setup = body.setup.model_dump(mode="json")
+            if AGREED_TARGET in r.setup:
+                setup[AGREED_TARGET] = r.setup[AGREED_TARGET]  # the agreed target stays with the request
             values |= {"setup": setup, "matched_profile_id": match_profile(conn, setup)}
         if "notes" in sent:
             values["notes"] = body.notes

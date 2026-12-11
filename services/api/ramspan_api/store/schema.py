@@ -611,7 +611,8 @@ profile_requests = Table(
     Column("id", String(40), primary_key=True),
     Column("account_id", String(40), ForeignKey("client_accounts.id", ondelete="CASCADE"), nullable=False),
     Column("status", String(20), nullable=False, server_default=text("'submitted'")),
-    # GPU, model, engine, traffic and goals, as the client described them
+    # GPU, model, engine, traffic and goals, as the client described them; "agreed_target" holds the target the
+    # team agreed with the client, when there is one
     Column("setup", JSONB, nullable=False),
     Column("notes", Text),
     Column("matched_profile_id", String(120)),  # a running profile the setup matches, found when it is sent

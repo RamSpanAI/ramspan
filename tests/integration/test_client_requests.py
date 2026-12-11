@@ -8,7 +8,7 @@ import copy
 import pytest
 from ramspan_api.store.db import tx
 from ramspan_api.store.schema import profile_request_events, profile_requests
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from .client_helpers import OTHER_SETUP, SETUP, err, move_request, sign_up
 
@@ -86,6 +86,9 @@ def test_another_setup_waits_for_its_own_profile(portal):
         (("traffic", "workloads"), [], "setup.traffic.workloads"),
         (("traffic", "prompt_tokens"), 2_000_000, "setup.traffic.prompt_tokens"),
         (("goals", "priority"), "cheapest", "setup.goals.priority"),
+        (("goals", "target_gain_pct"), 4, "setup.goals.target_gain_pct"),
+        (("goals", "target_gain_pct"), 301, "setup.goals.target_gain_pct"),
+        (("goals", "target_gain_pct"), 12.5, "setup.goals.target_gain_pct"),
         (("model", "name"), "Q", "setup.model.name"),
     ],
 )
@@ -97,6 +100,59 @@ def test_the_form_names_the_field_to_correct(portal, path, value, field):
         portal.post("/v1/client/requests", json={"setup": setup}, headers=headers), 422, "invalid_input"
     )
     assert [f["field"] for f in body["fields"]] == [field]
+
+
+def test_the_target_improvement_is_optional(portal):
+    headers, _ = sign_up(portal)
+    older = send(portal, headers)  # a setup without a target stays valid
+    assert older["setup"]["goals"]["target_gain_pct"] is None and older["agreed_target"] is None
+    aiming = copy.deepcopy(SETUP)
+    aiming["goals"]["target_gain_pct"] = 25
+    req = send(portal, headers, aiming)
+    assert req["setup"]["goals"] == {
+        "priority": "more_requests",
+        "ttft_ms": 800,
+        "tokens_per_s": 30,
+        "target_gain_pct": 25,
+    }
+    assert req["agreed_target"] is None
+
+
+def agree(ctx, rid: str, pct: int) -> None:
+    """The target agreed with the client, as the team records it on the request."""
+    agreed = {"gain_pct": pct, "at": "2026-12-11T10:00:00Z", "by": "Sam Super"}
+    with tx(ctx.engine) as conn:
+        setup = conn.execute(select(profile_requests.c.setup).where(profile_requests.c.id == rid)).scalar()
+        conn.execute(
+            update(profile_requests)
+            .where(profile_requests.c.id == rid)
+            .values(setup=setup | {"agreed_target": agreed})
+        )
+
+
+def test_the_agreed_target_shows_and_stays_through_the_clients_edits(portal, portal_ctx):
+    headers, _ = sign_up(portal)
+    aiming = copy.deepcopy(SETUP)
+    aiming["goals"]["target_gain_pct"] = 30
+    # a client can't set the agreed target itself
+    req = send(portal, headers, aiming | {"agreed_target": {"gain_pct": 300}})
+    assert req["agreed_target"] is None and "agreed_target" not in req["setup"]
+
+    agree(portal_ctx, req["id"], 25)
+    got = get(portal, headers, req["id"])
+    assert got["agreed_target"] == {"gain_pct": 25, "at": "2026-12-11T10:00:00Z"}
+    assert "agreed_target" not in got["setup"] and got["setup"]["goals"]["target_gain_pct"] == 30
+
+    aiming["goals"]["target_gain_pct"] = 40
+    r = portal.post(f"/v1/client/requests/{req['id']}", json={"setup": aiming}, headers=headers)
+    edited = r.json()["request"]
+    assert edited["setup"]["goals"]["target_gain_pct"] == 40
+    assert edited["agreed_target"] == {"gain_pct": 25, "at": "2026-12-11T10:00:00Z"}
+    with tx(portal_ctx.engine) as conn:
+        stored = conn.execute(
+            select(profile_requests.c.setup).where(profile_requests.c.id == req["id"])
+        ).scalar()
+    assert stored["agreed_target"]["by"] == "Sam Super"
 
 
 def test_requests_need_a_session(portal):
