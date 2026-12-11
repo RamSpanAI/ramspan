@@ -4,6 +4,7 @@ import { saveRequestAction } from "@/app/portal/actions";
 import { btn } from "@/components/portal/button";
 import { Field, FormAlert, inputBorder, inputClass, Spinner, TextArea, TextField } from "@/components/portal/form";
 import { ArrowLeft, ArrowRight, CheckIcon, EditIcon, MinusIcon, PlusIcon } from "@/components/portal/icons";
+import { lessTime, TARGET_MAX, TARGET_MIN } from "@/lib/estimate";
 import {
   labelOf,
   matchProfile,
@@ -51,6 +52,7 @@ type W = {
   priority: string;
   ttft: string;
   tps: string;
+  target: string;
   notes: string;
 };
 
@@ -72,6 +74,7 @@ const EMPTY: W = {
   priority: "more_requests",
   ttft: "",
   tps: "",
+  target: "",
   notes: "",
 };
 
@@ -98,6 +101,7 @@ function fromSetup(s: Partial<Setup> | undefined, notes = ""): W {
     priority: s.goals?.priority ?? "more_requests",
     ttft: str(s.goals?.ttft_ms),
     tps: str(s.goals?.tokens_per_s),
+    target: str(s.goals?.target_gain_pct),
     notes,
   };
 }
@@ -118,7 +122,12 @@ function toSetup(w: W): Setup {
       peak_rps: w.peak.trim() ? Number(w.peak) : null,
       multi_turn: w.multiTurn,
     },
-    goals: { priority: w.priority as Priority, ttft_ms: int(w.ttft), tokens_per_s: int(w.tps) },
+    goals: {
+      priority: w.priority as Priority,
+      ttft_ms: int(w.ttft),
+      tokens_per_s: int(w.tps),
+      target_gain_pct: int(w.target),
+    },
   };
 }
 
@@ -156,14 +165,19 @@ function validate(step: number, w: W): Errors {
       e.ttft = "Enter milliseconds as a whole number, or leave it empty.";
     if (w.tps.trim() && !wholeIn(w.tps, 1, 100_000))
       e.tps = "Enter tokens per second as a whole number, or leave it empty.";
+    if (w.target.trim() && !wholeIn(w.target, TARGET_MIN, TARGET_MAX))
+      e.target = `Enter a whole percent from ${TARGET_MIN} to ${TARGET_MAX}, or leave it empty.`;
   }
   return e;
 }
 
 type Draft = { v: 1; step: number; setup: Partial<Setup>; notes: string; saved_at?: string };
 
-/** GPUs, model and engine handed over by the savings estimate, for a setup still to measure. */
-export type Prefill = Partial<Pick<W, "gpu" | "gpuOther" | "count" | "model" | "engine" | "engineOther">>;
+/** An existing request to change; `step` opens one step first instead of the review. */
+type Edit = { id: string; setup: Setup; notes: string; step?: number };
+
+/** GPUs, model, engine and target handed over by the Savings page. */
+export type Prefill = Partial<Pick<W, "gpu" | "gpuOther" | "count" | "model" | "engine" | "engineOther" | "target">>;
 
 function fromPrefill(p: Prefill): W {
   const w = { ...EMPTY, ...Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) };
@@ -186,7 +200,7 @@ const noop = () => () => {};
 /** Renders a quiet placeholder on the server and during hydration, then the wizard with its saved draft. */
 export function RequestWizard(props: {
   options: Options;
-  edit?: { id: string; setup: Setup; notes: string };
+  edit?: Edit;
   prefill?: Prefill;
 }) {
   const ready = useSyncExternalStore(
@@ -210,7 +224,7 @@ function Wizard({
   prefill,
 }: {
   options: Options;
-  edit?: { id: string; setup: Setup; notes: string };
+  edit?: Edit;
   prefill?: Prefill;
 }) {
   const router = useRouter();
@@ -225,7 +239,9 @@ function Wizard({
           ? fromSetup(restored.setup, restored.notes)
           : EMPTY,
   );
-  const [step, setStep] = useState(() => (edit ? REVIEW : Math.min(Math.max(restored?.step ?? 1, 1), REVIEW)));
+  const [step, setStep] = useState(() =>
+    edit ? (edit.step ?? REVIEW) : Math.min(Math.max(restored?.step ?? 1, 1), REVIEW),
+  );
   const [visited, setVisited] = useState(() => (edit ? REVIEW : (restored?.step ?? 1)));
   const [errors, setErrors] = useState<Errors>({});
   const [savedAt, setSavedAt] = useState<string | null>(restored?.saved_at ?? null);
@@ -350,7 +366,8 @@ function Wizard({
         <div className="mt-6 flex items-start gap-3 rounded-[var(--radius-sm)] border border-line bg-surface-2/70 px-4 py-3 text-[14px]">
           <CheckIcon size={16} className="mt-0.5 shrink-0 text-ok" />
           <span className="text-muted">
-            Your GPUs, model and engine are filled in from your savings estimate.
+            {prefill?.target ? "Your GPUs, model, engine and target are" : "Your GPUs, model and engine are"} filled
+            in from the Savings page.
             {match ? "" : " Add your traffic and goals, and we'll measure this setup."}
           </span>
         </div>
@@ -1089,6 +1106,8 @@ function Toggle({
   );
 }
 
+const TARGET_PICKS = [10, 25, 50];
+
 function StepGoals({ w, set, errors, options }: StepProps) {
   return (
     <>
@@ -1137,6 +1156,9 @@ function StepGoals({ w, set, errors, options }: StepProps) {
         </div>
       </div>
       <div className="border-t border-line pt-8">
+        <TargetField value={w.target} onChange={(v) => set("target", v)} error={errors.target} />
+      </div>
+      <div className="border-t border-line pt-8">
         <TextArea
           label="Anything else we should know?"
           optional
@@ -1149,6 +1171,86 @@ function StepGoals({ w, set, errors, options }: StepProps) {
         />
       </div>
     </>
+  );
+}
+
+/** The client's own target: extra capacity within the latency targets, with a few quick picks and what it means. */
+function TargetField({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
+  const id = useId();
+  const n = int(value);
+  const valid = n !== null && Number.isInteger(n) && n >= TARGET_MIN && n <= TARGET_MAX;
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="text-[14px] font-medium text-text">
+        Your target <span className="font-normal text-faint">(optional)</span>
+      </label>
+      <p id={`${id}-h`} className="mt-1 max-w-[640px] text-[13px] leading-snug text-muted">
+        The extra capacity that would make this worth rolling out for you. Latency targets are the limits each request
+        must meet; your target is how many more requests per second you want within them.
+      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="relative w-full sm:w-[280px]">
+          <input
+            id={id}
+            name="target"
+            inputMode="numeric"
+            autoComplete="off"
+            value={value}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={[error ? `${id}-e` : null, `${id}-h`, `${id}-n`].filter(Boolean).join(" ")}
+            onChange={(e) => onChange(e.target.value.replace(/[^\d]/g, "").slice(0, 3))}
+            className={clsx(inputClass, inputBorder(error), "num pl-8 pr-[136px] font-mono")}
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center font-mono text-[15px] text-muted"
+          >
+            +
+          </span>
+          <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-[13px] text-faint">
+            % more capacity
+          </span>
+        </div>
+        <div role="group" aria-label="Quick picks" className="flex flex-wrap gap-2">
+          {TARGET_PICKS.map((pick) => {
+            const on = n === pick;
+            return (
+              <button
+                key={pick}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onChange(String(pick))}
+                className={clsx(
+                  "num inline-flex h-9 items-center rounded-full border px-3.5 font-mono text-[13px] transition-colors",
+                  on
+                    ? "border-accent bg-accent-quiet text-accent-ink"
+                    : "border-line bg-surface-2/60 text-muted hover:border-line-strong hover:text-text",
+                )}
+              >
+                +{pick}%
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <ErrorLine id={`${id}-e`}>{error}</ErrorLine>
+      <p
+        id={`${id}-n`}
+        className={clsx("mt-3 text-[13px] leading-relaxed text-muted", error && "hidden")}
+        aria-live="polite"
+      >
+        {valid ? (
+          <>
+            <span className="font-medium text-text">
+              +{n}% capacity means {lessTime(n)} less GPU time
+            </span>{" "}
+            for the same traffic. We confirm your target with you on a call.
+          </>
+        ) : (
+          "Leave it empty if you'd rather settle it with us on a call."
+        )}
+      </p>
+    </div>
   );
 }
 
@@ -1219,6 +1321,17 @@ function Review({
           ]
             .filter(Boolean)
             .join(" · ") || "None set",
+        ],
+        [
+          "Your target",
+          s.goals.target_gain_pct ? (
+            <span key="t">
+              +{s.goals.target_gain_pct}% more capacity
+              <span className="text-muted"> · {lessTime(s.goals.target_gain_pct)} less GPU time</span>
+            </span>
+          ) : (
+            "Not set"
+          ),
         ],
         [
           "Notes",

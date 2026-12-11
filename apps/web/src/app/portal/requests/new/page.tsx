@@ -1,6 +1,6 @@
 import { BackLink, PortalHeader, PortalPage, ServiceState } from "@/components/portal/page";
 import { RequestWizard, type Prefill } from "@/components/portal/wizard";
-import { fromQuery } from "@/lib/estimate";
+import { fromQuery, TARGET_MAX, TARGET_MIN } from "@/lib/estimate";
 import { getOptions, requireAccount } from "@/lib/portal-api";
 import type { Metadata } from "next";
 
@@ -8,10 +8,10 @@ export const metadata: Metadata = { title: "New request" };
 
 type Query = Record<string, string | string[] | undefined>;
 
-/** A setup handed over by the savings estimate: only the form's own GPU and engine choices. */
+/** A setup and target handed over by the Savings page: only the form's own GPU and engine choices. */
 function prefillFrom(query: Query, gpus: string[], engines: string[]): Prefill | undefined {
   if (query.from !== "estimate") return undefined;
-  const { gpu, gpuOther, count, model, engine, engineOther } = fromQuery(query);
+  const { gpu, gpuOther, count, model, engine, engineOther, target } = fromQuery(query);
   const out: Prefill = {
     gpu: gpu && gpus.includes(gpu) ? gpu : undefined,
     gpuOther: gpu === "other" ? gpuOther : undefined,
@@ -19,6 +19,7 @@ function prefillFrom(query: Query, gpus: string[], engines: string[]): Prefill |
     model,
     engine: engine && engines.includes(engine) ? engine : undefined,
     engineOther: engine === "other" ? engineOther : undefined,
+    target: target && Number(target) >= TARGET_MIN && Number(target) <= TARGET_MAX ? target : undefined,
   };
   return Object.values(out).some(Boolean) ? out : undefined;
 }
@@ -38,7 +39,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
   );
   return (
     <PortalPage narrow>
-      <BackLink href={prefill ? "/portal/estimate" : "/portal"}>{prefill ? "Your estimate" : "Your requests"}</BackLink>
+      <BackLink href={prefill ? "/portal/estimate" : "/portal"}>{prefill ? "Your savings" : "Your requests"}</BackLink>
       <PortalHeader
         eyebrow="New request"
         title="Describe your setup"

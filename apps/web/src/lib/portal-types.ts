@@ -29,8 +29,17 @@ export type Setup = {
     peak_rps?: number | null;
     multi_turn: boolean;
   };
-  goals: { priority: Priority; ttft_ms?: number | null; tokens_per_s?: number | null };
+  goals: {
+    priority: Priority;
+    ttft_ms?: number | null;
+    tokens_per_s?: number | null;
+    /** The client's own target: extra capacity on the same GPUs, in whole percent (25 means +25%). */
+    target_gain_pct?: number | null;
+  };
 };
+
+/** The target the RamSpan team agreed with the client, usually on a call. */
+export type AgreedTarget = { gain_pct: number; at: string | null };
 
 export type RequestStatus =
   "submitted" | "in_review" | "accepted" | "live" | "improved" | "deployed" | "declined" | "withdrawn";
@@ -87,6 +96,8 @@ export type RequestDetail = RequestSummary & {
   /** The client-facing sentence for the current status, or the team's message when closed. */
   status_note?: string | null;
   setup: Setup;
+  /** Set once the team has confirmed a target with the client. */
+  agreed_target?: AgreedTarget | null;
   notes: string | null;
   events: RequestEvent[];
   profile: ProfileLive | null;
