@@ -15,6 +15,9 @@ export const MAX_GPUS = 100_000;
 export const MAX_PRICE = 1_000_000;
 export const MAX_MODEL = 200;
 export const MAX_NAME = 80;
+/** A target improvement, in whole percent of extra capacity: the request form takes the same range. */
+export const TARGET_MIN = 5;
+export const TARGET_MAX = 300;
 
 /** Hours a month for a GPU kept busy so many hours a day, as whole hours. */
 export const hoursFor = (perDay: number) => Math.round((365 * perDay) / 12);
@@ -33,6 +36,8 @@ export type EstimateInput = {
   price: string;
   currency: Currency;
   hours: string;
+  /** the client's own target: extra capacity on the same GPUs, in whole percent */
+  target: string;
 };
 
 export const EMPTY_INPUT: EstimateInput = {
@@ -45,6 +50,7 @@ export const EMPTY_INPUT: EstimateInput = {
   price: "",
   currency: "USD",
   hours: String(HOURS_24_7),
+  target: "",
 };
 
 /* ── Reading what was typed ─────────────────────────────────────────────────────────────────────── */
@@ -204,6 +210,12 @@ export function matchSetup(input: EstimateInput, profiles: ProfileLive[] | null 
 
 /* ── The arithmetic ─────────────────────────────────────────────────────────────────────────────── */
 
+/** The share of GPU time a target saves, for a sentence: 25 → "20%", 10 → "9.1%", 50 → "33.3%". */
+export function lessTime(targetPct: number): string {
+  const share = savedShare(targetPct / 100) * 100;
+  return `${Number(share.toFixed(1)).toLocaleString("en-US")}%`;
+}
+
 /** The share of GPU time the same traffic no longer needs: 1 − 1 / (1 + gain). */
 export function savedShare(gain: number): number {
   if (!Number.isFinite(gain) || gain <= 0) return 0;
@@ -359,6 +371,7 @@ const KEYS: [keyof EstimateInput, string][] = [
   ["price", "price"],
   ["currency", "currency"],
   ["hours", "hours"],
+  ["target", "target"],
 ];
 
 /** Every query key the estimate owns. */
@@ -383,7 +396,7 @@ export function fromQuery(q: QueryLike): Partial<EstimateInput> {
     if (field === "currency") {
       const c = v.toUpperCase();
       if ((CURRENCIES as readonly string[]).includes(c)) out.currency = c as Currency;
-    } else if (field === "count" || field === "hours") {
+    } else if (field === "count" || field === "hours" || field === "target") {
       const n = parseWhole(v);
       if (n !== null && Number.isInteger(n)) out[field] = String(n);
     } else if (field === "price") {
@@ -417,7 +430,7 @@ export function toQuery(input: EstimateInput, decimal: "." | "," = "."): string 
   return s ? `?${s}` : "";
 }
 
-/** The new-request form, filled in with this setup (GPUs, model, engine; never the price). */
+/** The new-request form, filled in with this setup and target (GPUs, model, engine, target; never the price). */
 export function requestHref(input: EstimateInput): string {
   const setup: EstimateInput = { ...input, price: "", currency: EMPTY_INPUT.currency, hours: EMPTY_INPUT.hours };
   const query = toQuery(setup);
@@ -429,7 +442,7 @@ export function hasSetup(partial: Partial<EstimateInput>): boolean {
   return Boolean(partial.gpu || partial.model || partial.engine);
 }
 
-/** The estimate link for a request's setup; `request` gives the page its way back to that request. */
+/** The Savings link for a request's setup and target; `request` gives the page its way back to that request. */
 export function estimateHref(
   setup: {
     gpu: { model: string; other?: string | null; count: number };
@@ -437,6 +450,7 @@ export function estimateHref(
     engine: { name: string; other?: string | null };
   },
   request?: string,
+  target?: number | null,
 ): string {
   const input: EstimateInput = {
     ...EMPTY_INPUT,
@@ -446,6 +460,7 @@ export function estimateHref(
     model: setup.model.name,
     engine: setup.engine.name,
     engineOther: setup.engine.other ?? "",
+    target: target ? String(target) : "",
   };
   const query = toQuery(input);
   const back = request ? `${query ? "&" : "?"}request=${encodeURIComponent(request)}` : "";

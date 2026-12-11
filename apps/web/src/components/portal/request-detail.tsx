@@ -6,20 +6,23 @@ import { ConfirmDialog } from "@/components/portal/dialog";
 import {
   ArrowRight,
   CalendarIcon,
+  CheckIcon,
   ChevronDown,
   EditIcon,
   ExternalIcon,
   MessageIcon,
+  PlusIcon,
   RocketIcon,
   ShieldIcon,
   SparkIcon,
+  TargetIcon,
 } from "@/components/portal/icons";
 import { CapacityBars } from "@/components/portal/live-profile";
 import { LiveRefresh } from "@/components/portal/live-refresh";
 import { BackLink, Panel, PortalPage } from "@/components/portal/page";
 import { MatchBadge, RequestStatusPill, Stepper } from "@/components/portal/status";
 import { Avatar } from "@/components/portal/account-menu";
-import { estimateHref, measuredGain } from "@/lib/estimate";
+import { estimateHref, lessTime } from "@/lib/estimate";
 import {
   engineText,
   gpuText,
@@ -61,6 +64,7 @@ export function RequestDetailView({
         <div className="flex flex-wrap items-center gap-2">
           <RequestStatusPill status={r.status} label={r.status_label} />
           {r.matched && !closed && <MatchBadge />}
+          {!closed && <TargetChip r={r} />}
         </div>
         <h1 className="font-display mt-4 max-w-5xl text-[28px] leading-[1.15] text-text sm:text-[38px]">
           {r.title.split(" · ").map((part, i, all) => (
@@ -124,10 +128,7 @@ export function RequestDetailView({
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr]">
         <div className="order-2 grid min-w-0 gap-8 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-1">
           {r.profile ? (
-            <LiveResults
-              profile={r.profile}
-              estimate={measuredGain(r.profile) !== null ? estimateHref(r.setup, r.id) : null}
-            />
+            <LiveResults profile={r.profile} />
           ) : (
             !closed && <ResultsPending status={r.status} />
           )}
@@ -135,8 +136,9 @@ export function RequestDetailView({
           <Messages messages={messages} />
           <SetupCard r={r} options={options} />
         </div>
-        <div className="order-1 lg:order-none lg:col-start-2 lg:row-start-1">
+        <div className="order-1 grid gap-6 lg:order-none lg:col-start-2 lg:row-start-1">
           <NextStep r={r} upcomingCall={upcomingCall} />
+          {!closed && <TargetPanel r={r} />}
         </div>
         <aside className="order-3 grid gap-6 lg:order-none lg:col-start-2 lg:row-start-2">
           <Panel className="p-6" aria-labelledby="history-title">
@@ -235,7 +237,7 @@ function SectionHead({
   );
 }
 
-function LiveResults({ profile, estimate }: { profile: ProfileLive; estimate: string | null }) {
+function LiveResults({ profile }: { profile: ProfileLive }) {
   return (
     <Panel aria-labelledby="results-title">
       <SectionHead
@@ -251,11 +253,6 @@ function LiveResults({ profile, estimate }: { profile: ProfileLive; estimate: st
           <p className="mt-3 max-w-[260px] text-[14px] leading-relaxed text-muted">
             more requests per GPU than the tuned baseline, within the same latency rules.
           </p>
-          {estimate && (
-            <Link href={estimate} className={btn({ variant: "secondary", size: "sm", className: "mt-4" })}>
-              Estimate your savings <ArrowRight size={14} />
-            </Link>
-          )}
         </div>
         <CapacityBars profile={profile} />
       </div>
@@ -486,6 +483,7 @@ function SetupCard({ r, options }: { r: RequestDetail; options: Options | null }
         .filter(Boolean)
         .join(" · ") || "None set",
     ],
+    ["Your target", s.goals.target_gain_pct ? `+${s.goals.target_gain_pct}% more capacity` : "Not set"],
   ];
   return (
     <Panel aria-labelledby="setup-title">
@@ -523,6 +521,98 @@ function SetupCard({ r, options }: { r: RequestDetail; options: Options | null }
           </Link>
           .
         </p>
+      )}
+    </Panel>
+  );
+}
+
+/** The target that counts: the one agreed with the team, else the client's own. */
+function targetOf(r: RequestDetail): number | null {
+  return r.agreed_target?.gain_pct ?? r.setup.goals.target_gain_pct ?? null;
+}
+
+/** Under the title: the target at a glance, and whether the team has agreed it. */
+function TargetChip({ r }: { r: RequestDetail }) {
+  const pct = targetOf(r);
+  if (!pct) return null;
+  return r.agreed_target ? (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-ok/30 bg-ok-quiet px-2.5 py-[3px] text-[12px] font-medium leading-none text-ok">
+      <CheckIcon size={13} />
+      Target +{pct}% · agreed with the RamSpan team
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line-strong px-2.5 py-[3px] text-[12px] font-medium leading-none text-muted">
+      <TargetIcon size={13} />
+      Target +{pct}%
+    </span>
+  );
+}
+
+/** The client's target: agreed or still to confirm, what it means in GPU time, and what reaching it saves. */
+function TargetPanel({ r }: { r: RequestDetail }) {
+  const own = r.setup.goals.target_gain_pct ?? null;
+  const agreed = r.agreed_target ?? null;
+  const pct = targetOf(r);
+  const savings = estimateHref(r.setup, r.id, pct);
+  return (
+    <Panel className="p-6" aria-labelledby="target-title">
+      <div className="flex items-center justify-between gap-3">
+        <p id="target-title" className="eyebrow">
+          Your target
+        </p>
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-quiet text-accent-ink">
+          <TargetIcon size={17} />
+        </span>
+      </div>
+      {pct ? (
+        <>
+          <div className="mt-2 flex items-baseline gap-2.5">
+            <span className="num font-display text-[40px] leading-none text-accent-ink">+{pct}%</span>
+            <span className="text-[13px] leading-snug text-muted">more capacity on the same GPUs</span>
+          </div>
+          {agreed ? (
+            <div className="mt-4 flex items-start gap-2.5 rounded-[10px] border border-ok/30 bg-ok-quiet px-3 py-2.5">
+              <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ok text-on-accent">
+                <CheckIcon size={12} />
+              </span>
+              <p className="text-[13px] leading-snug">
+                <span className="block font-medium text-ok">Agreed with the RamSpan team</span>
+                {agreed.at && <span className="block text-[12px] text-muted">{shortDate(agreed.at)}</span>}
+              </p>
+            </div>
+          ) : (
+            <p className="mt-4 text-[13.5px] leading-snug text-muted">We confirm it with you on a call.</p>
+          )}
+          {agreed && own && own !== agreed.gain_pct && (
+            <p className="mt-2 text-[12.5px] text-faint">You asked for +{own}%.</p>
+          )}
+          <p className="mt-4 border-t border-line pt-4 text-[13.5px] leading-relaxed text-muted">
+            That is {lessTime(pct)} less GPU time for the same traffic. When an improvement reaches your target, we
+            show it to you on your setup.
+          </p>
+          <Link href={savings} className={btn({ variant: "secondary", className: "mt-5" })}>
+            See what it saves <ArrowRight size={16} />
+          </Link>
+        </>
+      ) : (
+        <>
+          <p className="mt-2 text-[16px] font-semibold text-text">No target yet</p>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
+            The extra capacity that would make this worth rolling out for you.{" "}
+            {r.can_edit ? "Add it to your request, or settle it with us on a call." : "We settle it with you on a call."}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {r.can_edit && (
+              <Link href={`/portal/requests/${r.id}/edit?step=goals`} className={btn({ variant: "secondary" })}>
+                <PlusIcon size={15} />
+                Add a target
+              </Link>
+            )}
+            <Link href={savings} className={btn({ variant: r.can_edit ? "quiet" : "secondary" })}>
+              Work out savings <ArrowRight size={16} />
+            </Link>
+          </div>
+        </>
       )}
     </Panel>
   );
