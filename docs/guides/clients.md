@@ -36,7 +36,10 @@ and data stay with you.
    output lengths in tokens, peak requests per second if you know it, and whether conversations run over
    several turns.
 4. **Goals** — what matters most (more requests per GPU, faster responses or lower cost per request),
-   optional latency targets (time to first token, tokens per second per stream) and any notes.
+   optional latency targets (time to first token, tokens per second per stream), your target if you have one,
+   and any notes. Latency targets are the limits each request must meet; your target is how many more requests
+   per second you want within them, as extra capacity on the same GPUs (a whole percent from 5 to 300, for
+   example +25%). It is optional: you can also settle it with us on a call.
 
 When your GPU, model and engine are those of a live profile, the request matches it and you see that
 profile's results as soon as you send it.
@@ -57,6 +60,9 @@ Each request moves through these steps:
 A request can also be **Closed** (with a message from us) or **Withdrawn** (by you). Messages from us appear
 on the request's page.
 
+- **Your target** shows on the request's page. We confirm it with you on a call; once we have, the page shows
+  it as agreed with the RamSpan team. When an improvement reaches your target, we show it to you on your setup
+  before anything is rolled out.
 - **Edit** the setup and notes while the request is Received or In review.
 - **Withdraw** a request until it is deployed; you can add a reason.
 
@@ -67,24 +73,25 @@ the capacity of the tuned baseline (champion v0) and of the current champion in 
 profile's GPU, the gain between them, the champion's version and since when it holds the title, and how many
 submissions miners have sent.
 
-## Savings estimate
+## Savings
 
-**Savings** in the portal works out what the faster engine saves on your own GPUs. Choose your GPU, how many you run,
-the model and the engine, and optionally your own price per GPU-hour and the hours they serve each month (24/7 is
-730 hours).
+**Savings** in the portal works out what reaching your target saves on your own GPUs. Enter your GPU, how many
+you run, the model and the engine, optionally your own price per GPU-hour and the hours they serve each month
+(24/7 is 730 hours), and your target: the extra capacity on the same GPUs you are aiming for.
 
-- When your GPU, model and engine are those of a live profile with a measured gain, the page shows that gain and
-  what it saves: serving the same traffic takes `1 ÷ (1 + gain)` of the GPU time, so the saving is
-  `GPUs × price × hours × (1 − 1 ÷ (1 + gain))` a month, and twelve times that a year. Without a price it shows
-  the GPU-hours saved. The page names the measured profile it is based on, with its tuned baseline and champion.
-- The gain is the profile's: requests per second on one GPU of the profile's type, within the profile's latency
-  limits and quality checks, with the profile's traffic. The estimate assumes your traffic is like it and your
-  fleet is sized to your traffic.
-- For any other setup the page offers to measure it: one click opens a new request with your GPUs, model and
-  engine filled in.
+- A target is extra capacity: at +25%, each GPU serves 25% more requests per second within the same latency
+  limits. Serving the same traffic then takes `1 ÷ (1 + g)` of today's GPU time, with `g` the target as a
+  fraction (0.25): +25% capacity means 20% less GPU time.
+- What reaching the target saves is `GPUs × price × hours × (1 − 1 ÷ (1 + g))` a month, and twelve times that a
+  year. For example, 8 GPUs at $3 per GPU-hour, 24/7, cost $17,520 a month; at a +25% target the saving is 20%:
+  $3,504 a month and $42,048 a year. Without a price the page shows the GPU-hours instead.
+- The page assumes the same traffic as today, on a fleet sized to it. It shows what reaching your target saves;
+  the result on your setup is what we show you before anything is rolled out.
+- **Send this as a request** opens a new request with your GPUs, model, engine and target filled in. Your price
+  stays with you.
 
-Your inputs stay in your browser and in the page's address, so you can bookmark or share an estimate. A request
-with a measured result links to its estimate.
+Your inputs stay in your browser and in the page's address, so you can bookmark or share the page. A request's
+page links to Savings with its setup and target filled in.
 
 ## Run the faster engine
 
