@@ -1,11 +1,9 @@
-/** The savings estimate: a live profile's measured gain applied to the client's own GPUs and their own price.
- *  Plain functions with type-only imports, so the page, the browser and the unit tests (node --test) share them.
+/** The Savings page: what reaching the client's own target saves on their GPUs, at their own price.
+ *  Plain functions without imports, so the page, the browser and the unit tests (node --test) share them.
  *
- *  The gain is the profile's measured capacity gain: the current champion's qualified serving capacity over the
- *  tuned baseline's, on one GPU of the profile's type with its pinned model and engine. Serving the same traffic
- *  then takes 1 / (1 + gain) of the GPU time, so the share saved is 1 − 1 / (1 + gain). */
-
-import type { ProfileLive } from "./portal-types";
+ *  The target is extra capacity on the same GPUs: +25% means each GPU serves 25% more requests within the same
+ *  latency limits. Serving the same traffic then takes 1 / (1 + target) of the GPU time, so the share saved is
+ *  1 − 1 / (1 + target): +25% capacity is 20% less GPU time. */
 
 /** 24/7 in an average month: 365 × 24 ÷ 12. */
 export const HOURS_24_7 = 730;
@@ -111,9 +109,18 @@ export function decimalMark(locale?: string): "." | "," {
   }
 }
 
-export type Problems = Partial<Record<"count" | "price" | "hours" | "model" | "gpuOther" | "engineOther", string>>;
+export type Problems = Partial<
+  Record<"count" | "price" | "hours" | "target" | "model" | "gpuOther" | "engineOther", string>
+>;
 
-/** What to fix before the numbers can be worked out. An empty price is fine: the estimate then shows GPU time. */
+/** The target as a whole percent from 5 to 300, or null while it is empty or out of range. */
+export function targetOf(input: EstimateInput): number | null {
+  const n = parseWhole(input.target);
+  return n !== null && Number.isInteger(n) && n >= TARGET_MIN && n <= TARGET_MAX ? n : null;
+}
+
+/** What to fix before the numbers can be worked out. An empty price is fine: the page then shows GPU time. An
+ *  empty target is no mistake either: the page waits for one. */
 export function problems(input: EstimateInput, decimal: "." | "," = "."): Problems {
   const out: Problems = {};
   const n = parseWhole(input.count);
@@ -128,92 +135,24 @@ export function problems(input: EstimateInput, decimal: "." | "," = "."): Proble
   const h = parseWhole(input.hours);
   if (h === null) out.hours = "Enter the hours a month, or choose 24/7.";
   else if (!Number.isInteger(h) || h < 1 || h > MAX_HOURS) out.hours = "Enter whole hours from 1 to 744 (a 31-day month).";
+  if (input.target.trim() && targetOf(input) === null)
+    out.target = `Enter a whole percent from ${TARGET_MIN} to ${TARGET_MAX}.`;
   if (input.model.trim().length > MAX_MODEL) out.model = "Use at most 200 characters.";
   if (input.gpuOther.trim().length > MAX_NAME) out.gpuOther = "Use at most 80 characters.";
   if (input.engineOther.trim().length > MAX_NAME) out.engineOther = "Use at most 80 characters.";
   return out;
 }
 
-/* ── Matching a measured profile (the same rule the client API applies to a request) ───────────────── */
-
-const alnum = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-/** A GPU's name without the vendor, the memory size or a note in brackets: "NVIDIA H100 PCIe 80GB (whole device)"
- *  and "H100 PCIe 80GB" both give "h100pcie". */
-export function gpuBase(name: string): string {
-  let s = (name ?? "").replace(/\(.*?\)/g, " ");
-  s = s.replace(/\bnvidia\b/gi, " ");
-  s = s.replace(/\b\d+\s*gb\b/gi, " ");
-  return alnum(s);
-}
-
-/** The model by its repository id or the last part of it, case aside: "Qwen/Qwen3.8-27B-FP8" or "qwen3.8-27b-fp8". */
-export function modelMatches(name: string, repo: string): boolean {
-  const n = (name ?? "").trim().toLowerCase();
-  const r = (repo ?? "").trim().toLowerCase();
-  if (!n || !r) return false;
-  return n === r || n === (r.split("/").pop() ?? r);
-}
-
-/** True once GPU, model and engine are all named. */
-export function setupComplete(input: EstimateInput): boolean {
-  if (!input.gpu || (input.gpu === "other" && input.gpuOther.trim().length < 2)) return false;
-  if (input.model.trim().length < 2 || input.model.trim().length > MAX_MODEL) return false;
-  if (!input.engine || (input.engine === "other" && input.engineOther.trim().length < 2)) return false;
-  return true;
-}
-
-export type Part = "gpu" | "model" | "engine";
-
-/** Which of GPU, model and engine differ from what the profile pins. A profile without its form ids never
- *  matches: no number is shown without a sure match. */
-export function differences(input: EstimateInput, p: ProfileLive): Part[] {
-  const out: Part[] = [];
-  const pins = p.match;
-  const gpuOk = !pins
-    ? false
-    : input.gpu === "other"
-      ? gpuBase(input.gpuOther) !== "" && gpuBase(input.gpuOther) === gpuBase(p.hardware)
-      : Boolean(pins.gpu) && input.gpu === pins.gpu;
-  if (!gpuOk) out.push("gpu");
-  if (!modelMatches(input.model, pins?.model ?? p.model)) out.push("model");
-  if (!pins?.engine || input.engine === "other" || input.engine !== pins.engine) out.push("engine");
-  return out;
-}
-
-/** A gain that can carry an estimate: measured, finite and above zero. */
-export function measuredGain(p: ProfileLive | null | undefined): number | null {
-  const g = p?.gain_pct;
-  if (g === null || g === undefined || !Number.isFinite(g) || g <= 0) return null;
-  if (!p?.baseline_rps || !p?.champion_rps) return null;
-  return g / 100;
-}
-
-export type Match =
-  /** GPU, model or engine still missing */
-  | { kind: "incomplete" }
-  /** a live profile pins this setup and has a measured gain */
-  | { kind: "measured"; profile: ProfileLive; gain: number }
-  /** a live profile pins this setup; its first faster engine is still to be verified */
-  | { kind: "competing"; profile: ProfileLive }
-  /** no live profile pins this setup yet */
-  | { kind: "unmeasured" };
-
-/** The first live profile that pins this GPU, model and engine, in the API's order (as a request would match). */
-export function matchSetup(input: EstimateInput, profiles: ProfileLive[] | null | undefined): Match {
-  if (!setupComplete(input)) return { kind: "incomplete" };
-  const profile = (profiles ?? []).find((p) => differences(input, p).length === 0);
-  if (!profile) return { kind: "unmeasured" };
-  const gain = measuredGain(profile);
-  return gain === null ? { kind: "competing", profile } : { kind: "measured", profile, gain };
-}
-
 /* ── The arithmetic ─────────────────────────────────────────────────────────────────────────────── */
+
+/** A share for a sentence, to a tenth at most: 0.2 → "20%", 0.0909 → "9.1%", 0.8 → "80%". */
+export function sharePct(share: number): string {
+  return `${Number((share * 100).toFixed(1)).toLocaleString("en-US")}%`;
+}
 
 /** The share of GPU time a target saves, for a sentence: 25 → "20%", 10 → "9.1%", 50 → "33.3%". */
 export function lessTime(targetPct: number): string {
-  const share = savedShare(targetPct / 100) * 100;
-  return `${Number(share.toFixed(1)).toLocaleString("en-US")}%`;
+  return sharePct(savedShare(targetPct / 100));
 }
 
 /** The share of GPU time the same traffic no longer needs: 1 − 1 / (1 + gain). */
@@ -233,8 +172,6 @@ export type Estimate = {
   gpuHoursSaved: number;
   /** the same traffic in GPUs' worth of time: gpus / (1 + gain) */
   gpusNeeded: number;
-  /** or keep every GPU: the extra traffic they take, in today's GPUs */
-  extraGpus: number;
   /** null without a price */
   price: number | null;
   costMonth: number | null;
@@ -265,7 +202,6 @@ export function estimate({
     gpuHours,
     gpuHoursSaved: gpuHours * share,
     gpusNeeded: gpus / (1 + gain),
-    extraGpus: gpus * gain,
     price,
     costMonth,
     savingMonth,
@@ -273,14 +209,16 @@ export function estimate({
   };
 }
 
-/** The numbers ready for the estimate, or null while something needs fixing. */
+/** The numbers ready for the estimate, or null while something needs fixing (the target included). */
 export function numbers(
   input: EstimateInput,
   decimal: "." | "," = ".",
-): { gpus: number; hours: number; price: number | null } | null {
+): { gain: number; gpus: number; hours: number; price: number | null } | null {
   const p = problems(input, decimal);
-  if (p.count || p.hours || p.price) return null;
+  const target = targetOf(input);
+  if (p.count || p.hours || p.price || target === null) return null;
   return {
+    gain: target / 100,
     gpus: parseWhole(input.count) as number,
     hours: parseWhole(input.hours) as number,
     price: parseAmount(input.price, decimal),
@@ -336,16 +274,6 @@ export function quantity(value: number | null | undefined, places = 0, locale = 
   return new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
 }
 
-/** A share as a percentage with one decimal: 0.0834 → "8.3%". */
-export function percent(share: number | null | undefined, locale = "en-US"): string {
-  if (share === null || share === undefined || !Number.isFinite(share)) return "—";
-  return new Intl.NumberFormat(locale, {
-    style: "percent",
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(share);
-}
-
 /** The currency's sign on its own, for the price box: "$", "€", "CHF". */
 export function currencySign(currency: string, locale = "en-US"): string {
   try {
@@ -359,7 +287,7 @@ export function currencySign(currency: string, locale = "en-US"): string {
   }
 }
 
-/* ── The link: every input lives in the address, so an estimate can be shared or bookmarked ───────── */
+/* ── The link: every input lives in the address, so the page can be shared or bookmarked ──────────── */
 
 const KEYS: [keyof EstimateInput, string][] = [
   ["gpu", "gpu"],
@@ -384,7 +312,7 @@ const read = (q: QueryLike, key: string): string | undefined => {
   return Array.isArray(v) ? v[0] : v;
 };
 
-/** Reads an estimate from the address, keeping only sane values. Unknown GPU or engine ids are left to the page,
+/** Reads the inputs from the address, keeping only sane values. Unknown GPU or engine ids are left to the page,
  *  which knows the form's choices. */
 export function fromQuery(q: QueryLike): Partial<EstimateInput> {
   const out: Partial<EstimateInput> = {};
@@ -411,7 +339,7 @@ export function fromQuery(q: QueryLike): Partial<EstimateInput> {
   return out;
 }
 
-/** The address for an estimate: only what differs from an empty one, in a fixed order. */
+/** The address for these inputs: only what differs from an empty page, in a fixed order. */
 export function toQuery(input: EstimateInput, decimal: "." | "," = "."): string {
   const q = new URLSearchParams();
   for (const [field, key] of KEYS) {

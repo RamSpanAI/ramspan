@@ -3,6 +3,7 @@
 import { btn } from "@/components/portal/button";
 import { Field, inputBorder, inputClass } from "@/components/portal/form";
 import {
+  ArrowLeft,
   ArrowRight,
   CalendarIcon,
   CheckIcon,
@@ -10,9 +11,8 @@ import {
   CopyIcon,
   MinusIcon,
   PlusIcon,
-  SparkIcon,
+  TargetIcon,
 } from "@/components/portal/icons";
-import { CapacityBars } from "@/components/portal/live-profile";
 import { useToast } from "@/components/portal/toast";
 import {
   CURRENCIES,
@@ -22,34 +22,33 @@ import {
   QUERY_KEYS,
   currencySign,
   decimalMark,
-  differences,
   estimate,
   fromQuery,
   hasSetup,
   hoursFor,
-  matchSetup,
-  measuredGain,
+  lessTime,
   money,
   numbers,
+  parseAmount,
   parseWhole,
-  percent,
   problems,
   quantity,
   requestHref,
+  sharePct,
+  targetOf,
   toQuery,
   unitPrice,
   type Currency,
   type Estimate,
   type EstimateInput,
-  type Match,
-  type Part,
 } from "@/lib/estimate";
-import { labelOf, pct, shortDate, type Options, type ProfileLive } from "@/lib/portal-types";
+import { labelOf, type Options } from "@/lib/portal-types";
 import clsx from "clsx";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 const STORE_KEY = "rs-portal-estimate-v1";
+const TARGET_PICKS = [10, 25, 50];
 const HOUR_PRESETS: [string, number][] = [
   ["24/7", HOURS_24_7],
   ["16 h a day", hoursFor(16)],
@@ -68,7 +67,8 @@ function readStored(): Partial<EstimateInput> | null {
   }
 }
 
-/** The address wins for the setup; the client's own price, currency and hours carry over from this browser. */
+/** The address wins for the setup and its target; the client's own price, currency and hours carry over from this
+ *  browser. */
 function starting(initial: Partial<EstimateInput>): EstimateInput {
   const stored = readStored();
   if (hasSetup(initial)) {
@@ -82,7 +82,7 @@ function starting(initial: Partial<EstimateInput>): EstimateInput {
 const short = (label: string) => label.replace(/\s*\d+\s*GB$/i, "");
 
 /** Renders a quiet placeholder on the server and during hydration, then the calculator with this browser's values. */
-export function SavingsEstimate(props: { options: Options; initial: Partial<EstimateInput> }) {
+export function SavingsEstimate(props: { options: Options; initial: Partial<EstimateInput>; request: string | null }) {
   const ready = useSyncExternalStore(
     noop,
     () => true,
@@ -98,14 +98,23 @@ export function SavingsEstimate(props: { options: Options; initial: Partial<Esti
   return <Calculator {...props} />;
 }
 
-function Calculator({ options, initial }: { options: Options; initial: Partial<EstimateInput> }) {
+function Calculator({
+  options,
+  initial,
+  request,
+}: {
+  options: Options;
+  initial: Partial<EstimateInput>;
+  request: string | null;
+}) {
   const [input, setInput] = useState<EstimateInput>(() => starting(initial));
   const [blurred, setBlurred] = useState<Partial<Record<keyof EstimateInput, boolean>>>({});
   const decimal = useMemo(() => decimalMark(typeof navigator === "undefined" ? undefined : navigator.language), []);
   const priceRef = useRef<HTMLInputElement>(null);
+  const targetRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
-  // keep the estimate in this browser and in the address, so it survives a reload and can be shared
+  // keep the inputs in this browser and in the address, so they survive a reload and can be shared
   useEffect(() => {
     const t = setTimeout(() => {
       const query = toQuery(input, decimal);
@@ -134,25 +143,14 @@ function Calculator({ options, initial }: { options: Options; initial: Partial<E
   // empty boxes are flagged once the person leaves them; anything typed is checked at once
   const shown = (k: keyof typeof found) => (found[k] && (blurred[k] || input[k].trim() !== "") ? found[k] : undefined);
 
-  const match = matchSetup(input, options.open_profiles);
+  const target = targetOf(input);
   const nums = numbers(input, decimal);
-  const est = match.kind === "measured" && nums ? estimate({ gain: match.gain, ...nums }) : null;
-  const measured = options.open_profiles.filter((p) => measuredGain(p) !== null);
-
-  const pickProfile = (p: ProfileLive) => {
-    if (!p.match) return;
-    const { gpu, model, engine } = p.match;
-    setInput((x) => ({
-      ...x,
-      gpu: gpu ?? x.gpu,
-      gpuOther: "",
-      model,
-      engine: engine ?? x.engine,
-      engineOther: "",
-    }));
-  };
-
+  const est = nums ? estimate(nums) : null;
   const empty = toQuery(input, decimal) === "";
+  const chooseTarget = () => {
+    targetRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    targetRef.current?.focus({ preventScroll: true });
+  };
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-8">
@@ -239,53 +237,22 @@ function Calculator({ options, initial }: { options: Options; initial: Partial<E
             </Field>
           )}
 
-          <div>
-            <Field
-              label="Model"
-              error={shown("model")}
-              hint="The Hugging Face id, or the last part of it."
-            >
-              {(a11y) => (
-                <input
-                  {...a11y}
-                  name="model"
-                  value={input.model}
-                  onChange={(e) => set("model", e.target.value)}
-                  onBlur={() => blur("model")}
-                  placeholder="e.g. Qwen/Qwen3.8-27B-FP8"
-                  spellCheck={false}
-                  autoCapitalize="none"
-                  autoComplete="off"
-                  className={clsx(inputClass, inputBorder(shown("model")), "font-mono text-[14px]")}
-                />
-              )}
-            </Field>
-            {measured.length > 0 && (
-              <div className="mt-2.5 flex flex-wrap gap-2" aria-label="Measured models">
-                {[...new Set(measured.map((p) => p.match?.model ?? p.model))].map((m) => {
-                  const on = input.model.trim().toLowerCase() === m.toLowerCase();
-                  return (
-                    <button
-                      key={m}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => set("model", m)}
-                      className={clsx(
-                        "inline-flex h-8 max-w-full items-center gap-2 rounded-full border px-3 font-mono text-[12px] transition-colors",
-                        on
-                          ? "border-accent bg-accent-quiet text-accent-ink"
-                          : "border-line bg-surface-2/60 text-muted hover:border-line-strong hover:text-text",
-                      )}
-                    >
-                      <span aria-hidden className="live-dot text-ok" />
-                      <span className="truncate">{m}</span>
-                      <span className="font-sans text-[11px] font-medium text-ok">Measured</span>
-                    </button>
-                  );
-                })}
-              </div>
+          <Field label="Model" error={shown("model")} hint="The Hugging Face id, or the name your team uses for it.">
+            {(a11y) => (
+              <input
+                {...a11y}
+                name="model"
+                value={input.model}
+                onChange={(e) => set("model", e.target.value)}
+                onBlur={() => blur("model")}
+                placeholder="e.g. Qwen/Qwen3.8-27B-FP8"
+                spellCheck={false}
+                autoCapitalize="none"
+                autoComplete="off"
+                className={clsx(inputClass, inputBorder(shown("model")), "font-mono text-[14px]")}
+              />
             )}
-          </div>
+          </Field>
 
           <fieldset className="min-w-0">
             <legend className="mb-2.5 text-[14px] font-medium text-text">Serving engine</legend>
@@ -422,34 +389,96 @@ function Calculator({ options, initial }: { options: Options; initial: Partial<E
           </Field>
         </div>
 
-        {match.kind !== "incomplete" && (
+        <div className="space-y-5 border-t border-line px-6 py-6 sm:px-7">
+          <div>
+            <h3 className="text-[15px] font-semibold text-text">Your target</h3>
+            <p className="mt-0.5 text-[13.5px] leading-snug text-muted">
+              The extra capacity that would make this worth rolling out for you.
+            </p>
+          </div>
+          <Field
+            label="Extra capacity on the same GPUs"
+            error={shown("target")}
+            hint="More requests per second on each GPU, within your latency limits."
+          >
+            {(a11y) => (
+              <>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="relative w-full min-[400px]:w-[240px]">
+                    <input
+                      {...a11y}
+                      ref={targetRef}
+                      name="target"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      value={input.target}
+                      onChange={(e) => set("target", e.target.value.replace(/[^\d]/g, "").slice(0, 3))}
+                      onBlur={() => blur("target")}
+                      className={clsx(inputClass, inputBorder(shown("target")), "num pl-8 pr-[136px] font-mono")}
+                    />
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center font-mono text-[15px] text-muted"
+                    >
+                      +
+                    </span>
+                    <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-[13px] text-faint">
+                      % more capacity
+                    </span>
+                  </div>
+                  <div role="group" aria-label="Quick picks" className="flex flex-wrap gap-2">
+                    {TARGET_PICKS.map((pick) => {
+                      const on = target === pick;
+                      return (
+                        <button
+                          key={pick}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => set("target", String(pick))}
+                          className={clsx(
+                            "num inline-flex h-9 items-center rounded-full border px-3.5 font-mono text-[13px] transition-colors",
+                            on
+                              ? "border-accent bg-accent-quiet text-accent-ink"
+                              : "border-line bg-surface-2/60 text-muted hover:border-line-strong hover:text-text",
+                          )}
+                        >
+                          +{pick}%
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                {target !== null && (
+                  <p className="mt-2.5 text-[13px] leading-snug text-text">
+                    +{target}% capacity means{" "}
+                    <span className="font-semibold text-accent-ink">{lessTime(target)} less GPU time</span> for the same
+                    traffic.
+                  </p>
+                )}
+              </>
+            )}
+          </Field>
+        </div>
+
+        {target !== null && (
           <button
             type="button"
             onClick={() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
             className="flex w-full items-center justify-between gap-3 rounded-b-[var(--radius-card)] border-t border-line bg-surface-2/60 px-6 py-4 text-left text-[14px] lg:hidden"
           >
             <span className="min-w-0 text-text">
-              {est ? (
+              {est && est.savingMonth !== null ? (
                 <>
-                  <span className="font-semibold text-accent-ink">{pct(est.gain * 100)}</span>
-                  <span className="text-faint"> · </span>
-                  {est.savingMonth !== null ? (
-                    <>
-                      <span className="font-semibold">{money(est.savingMonth, input.currency)}</span> saved a month
-                    </>
-                  ) : (
-                    <>
-                      <span className="font-semibold">{quantity(est.gpuHoursSaved)}</span> GPU-hours saved a month
-                    </>
-                  )}
+                  <span className="font-semibold">{money(est.savingMonth, input.currency)}</span> a month
                 </>
-              ) : match.kind === "unmeasured" ? (
-                "We'll measure this setup"
-              ) : match.kind === "competing" ? (
-                "Miners are competing on this setup"
+              ) : est ? (
+                <>
+                  <span className="font-semibold">{quantity(est.gpuHoursSaved)}</span> GPU-hours a month
+                </>
               ) : (
-                "Your estimate"
-              )}
+                "Your savings"
+              )}{" "}
+              <span className="whitespace-nowrap">at your +{target}% target</span>
             </span>
             <span className="flex shrink-0 items-center gap-1 text-[13px] font-medium text-muted">
               See below <ChevronDown size={15} />
@@ -459,17 +488,18 @@ function Calculator({ options, initial }: { options: Options; initial: Partial<E
       </section>
 
       <div ref={resultRef} className="rise rise-2 min-w-0 scroll-mt-24 lg:sticky lg:top-24">
-        <Result
-          match={match}
-          est={est}
-          input={input}
-          options={options}
-          measured={measured}
-          decimal={decimal}
-          blocked={match.kind === "measured" && !nums}
-          onUseProfile={pickProfile}
-          onAddPrice={() => priceRef.current?.focus()}
-        />
+        {target !== null ? (
+          <Result
+            target={target}
+            est={est}
+            input={input}
+            options={options}
+            request={request}
+            onAddPrice={() => priceRef.current?.focus()}
+          />
+        ) : (
+          <Waiting input={input} decimal={decimal} onChooseTarget={chooseTarget} />
+        )}
       </div>
     </div>
   );
@@ -561,54 +591,18 @@ function Card({ children, className }: { children: ReactNode; className?: string
   );
 }
 
-function setupLine(input: EstimateInput, options: Options): string {
-  const gpu = input.gpu === "other" ? input.gpuOther.trim() : short(labelOf(options.gpus, input.gpu));
-  const engine = input.engine === "other" ? input.engineOther.trim() : labelOf(options.engines, input.engine);
+/** The setup as far as it is filled in: "8 × H100 PCIe · Qwen/Qwen3.8-27B-FP8 · vLLM", or "8 GPUs". */
+function setupLine(input: EstimateInput, options: Options): string | null {
   const n = parseWhole(input.count);
-  const count = n && Number.isFinite(n) ? `${n.toLocaleString("en-US")} × ` : "";
+  const count = n !== null && Number.isInteger(n) && n >= 1 ? n.toLocaleString("en-US") : null;
+  const gpu =
+    input.gpu === "other" ? input.gpuOther.trim() : input.gpu ? short(labelOf(options.gpus, input.gpu)) : "";
+  const first = gpu ? (count ? `${count} × ${gpu}` : gpu) : count ? `${count} GPU${n === 1 ? "" : "s"}` : "";
+  const engine =
+    input.engine === "other" ? input.engineOther.trim() : input.engine ? labelOf(options.engines, input.engine) : "";
+  const parts = [first, input.model.trim(), engine].filter(Boolean);
   // a no-break space keeps each dot with the part before it when the line wraps
-  return `${count}${gpu}\u00a0· ${input.model.trim()}\u00a0· ${engine}`;
-}
-
-function Result({
-  match,
-  est,
-  input,
-  options,
-  measured,
-  decimal,
-  blocked,
-  onUseProfile,
-  onAddPrice,
-}: {
-  match: Match;
-  est: Estimate | null;
-  input: EstimateInput;
-  options: Options;
-  measured: ProfileLive[];
-  decimal: "." | ",";
-  blocked: boolean;
-  onUseProfile: (p: ProfileLive) => void;
-  onAddPrice: () => void;
-}) {
-  if (match.kind === "measured")
-    return (
-      <Measured
-        profile={match.profile}
-        gain={match.gain}
-        est={est}
-        input={input}
-        options={options}
-        blocked={blocked}
-        onAddPrice={onAddPrice}
-      />
-    );
-  if (match.kind === "competing") return <Competing profile={match.profile} input={input} options={options} />;
-  if (match.kind === "unmeasured")
-    return (
-      <Unmeasured input={input} options={options} measured={measured} decimal={decimal} onUseProfile={onUseProfile} />
-    );
-  return <Waiting input={input} measured={measured} onUseProfile={onUseProfile} />;
+  return parts.length ? parts.join("\u00a0· ") : null;
 }
 
 function CopyLink() {
@@ -619,9 +613,9 @@ function CopyLink() {
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(window.location.href);
-          toast("Link copied. It opens this estimate with your numbers.");
+          toast("Link copied. It opens this page with your numbers.");
         } catch {
-          toast("Copy the address from your browser to share this estimate.");
+          toast("Copy the address from your browser to share this page.");
         }
       }}
       className={btn({ variant: "quiet", size: "sm", className: "-mr-2 shrink-0" })}
@@ -661,42 +655,40 @@ function Stat({
   );
 }
 
-function Measured({
-  profile,
-  gain,
+function Result({
+  target,
   est,
   input,
   options,
-  blocked,
+  request,
   onAddPrice,
 }: {
-  profile: ProfileLive;
-  gain: number;
+  target: number;
   est: Estimate | null;
   input: EstimateInput;
   options: Options;
-  blocked: boolean;
+  request: string | null;
   onAddPrice: () => void;
 }) {
   const cur = input.currency;
-  const gpu = input.gpu === "other" ? input.gpuOther.trim() : short(labelOf(options.gpus, input.gpu));
-  const g = pct(gain * 100);
-  const factor = (1 + gain).toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
-  const saving = est && est.savingMonth !== null ? { month: est.savingMonth, year: est.savingYear } : null;
-  const hasPrice = saving !== null;
+  const line = setupLine(input, options);
+  const factor = (1 + target / 100).toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
+  const hasPrice = est !== null && est.savingMonth !== null;
+  const priceTyped = input.price.trim() !== "";
   return (
     <Card>
       <div className="relative border-b border-line px-6 py-5 sm:px-7">
         <div aria-hidden className="glow pointer-events-none absolute -right-24 -top-32 h-[300px] w-[300px]" />
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-2 rounded-full border border-ok/30 bg-ok-quiet px-2.5 py-[3px] text-[12px] font-medium text-ok">
-              <span aria-hidden className="live-dot" />
-              Measured setup
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-quiet px-2.5 py-[3px] text-[12px] font-medium text-accent-ink">
+              <TargetIcon size={13} />
+              At your +{target}% target
             </p>
             <h2 id="estimate-result" className="mt-3 text-[15px] font-semibold leading-snug tracking-[-0.01em] text-text">
-              Your estimate for {setupLine(input, options)}
+              What reaching your target saves
             </h2>
+            {line && <p className="mt-0.5 text-[13.5px] leading-snug text-muted">On {line}</p>}
           </div>
           <CopyLink />
         </div>
@@ -706,36 +698,19 @@ function Measured({
         <Stat
           size="lg"
           tone="accent"
-          value={g}
-          label={
-            <>
-              more capacity on each GPU
-              <span className="block text-faint">requests served per second, within the same latency limits</span>
-            </>
-          }
+          muted={!est}
+          value={!est ? "—" : hasPrice ? money(est.savingMonth, cur) : quantity(est.gpuHoursSaved)}
+          label={hasPrice || (!est && priceTyped) ? "a month" : "GPU-hours a month"}
         />
         <div className="mt-7 grid grid-cols-2 gap-x-6 gap-y-6 border-t border-line pt-6">
-          {hasPrice ? (
-            <>
-              <Stat value={money(saving.month, cur)} label="saved a month" />
-              <Stat value={money(saving.year, cur)} label="saved a year" />
-            </>
-          ) : (
-            <>
-              <Stat
-                muted={!est}
-                value={est ? quantity(est.gpuHoursSaved) : "—"}
-                label={est || !input.price.trim() ? "GPU-hours saved a month" : "saved a month"}
-              />
-              <Stat
-                muted={!est}
-                value={est ? quantity(est.gpuHoursSaved * 12) : "—"}
-                label={est || !input.price.trim() ? "GPU-hours saved a year" : "saved a year"}
-              />
-            </>
-          )}
+          <Stat
+            muted={!est}
+            value={!est ? "—" : hasPrice ? money(est.savingYear, cur) : quantity(est.gpuHoursSaved * 12)}
+            label={hasPrice || (!est && priceTyped) ? "a year" : "GPU-hours a year"}
+          />
+          <Stat value={lessTime(target)} label="less GPU time for the same traffic" />
         </div>
-        {blocked ? (
+        {!est ? (
           <p className="mt-6 rounded-[var(--radius-sm)] bg-surface-2 px-4 py-3 text-[13.5px] leading-relaxed text-muted">
             Fix the highlighted field to see your numbers.
           </p>
@@ -751,67 +726,91 @@ function Measured({
         )}
       </div>
 
-      {est && (
-        <div className="border-t border-line px-6 py-6 sm:px-7">
-          <p className="text-[14.5px] leading-relaxed text-text">
-            On one {gpu} with this model and engine, the champion engine serves{" "}
-            <strong className="font-semibold">{g.replace("+", "")} more requests per second</strong> than the tuned
-            baseline, within the same latency limits and quality checks. Your traffic then needs{" "}
-            <strong className="font-semibold">{percent(est.share)} less GPU time</strong>, or your{" "}
-            {quantity(est.gpus)} GPU{est.gpus === 1 ? "" : "s"} serve {g.replace("+", "")} more requests.
-          </p>
-          <h3 className="mt-6 text-[13px] font-medium text-muted">How it adds up</h3>
-          <dl className="mt-2 divide-y divide-line rounded-[var(--radius-sm)] border border-line">
-            {hasPrice ? (
+      <div className="border-t border-line px-6 py-6 sm:px-7">
+        <p className="text-[14.5px] leading-relaxed text-text">
+          <strong className="font-semibold">
+            +{target}% capacity means {lessTime(target)} less GPU time.
+          </strong>{" "}
+          Each GPU serves {target}% more requests within the same latency limits, so the same traffic needs 1 ÷{" "}
+          {factor} = {sharePct(1 / (1 + target / 100))} of the GPU time it takes today.
+        </p>
+        {est && (
+          <>
+            <h3 className="mt-6 text-[13px] font-medium text-muted">How it adds up</h3>
+            <dl className="mt-2 divide-y divide-line rounded-[var(--radius-sm)] border border-line">
+              {hasPrice ? (
+                <Row
+                  label="Your GPU cost today"
+                  detail={`${quantity(est.gpus)} GPU${est.gpus === 1 ? "" : "s"} × ${unitPrice(est.price, cur)} × ${quantity(est.hours)} h`}
+                  value={money(est.costMonth, cur)}
+                  unit="a month"
+                />
+              ) : (
+                <Row
+                  label="Your GPU time today"
+                  detail={`${quantity(est.gpus)} GPU${est.gpus === 1 ? "" : "s"} × ${quantity(est.hours)} h`}
+                  value={quantity(est.gpuHours)}
+                  unit="GPU-hours a month"
+                />
+              )}
               <Row
-                label="Your GPU cost today"
-                detail={`${quantity(est.gpus)} GPU${est.gpus === 1 ? "" : "s"} × ${unitPrice(est.price, cur)} × ${quantity(est.hours)} h`}
-                value={money(est.costMonth, cur)}
-                unit="a month"
+                label={`The same traffic at +${target}%`}
+                detail={`${quantity(est.gpus)} ÷ ${factor}`}
+                value={quantity(est.gpusNeeded, 2)}
+                unit="GPUs' worth of time"
               />
-            ) : (
               <Row
-                label="Your GPU time today"
-                detail={`${quantity(est.gpus)} GPU${est.gpus === 1 ? "" : "s"} × ${quantity(est.hours)} h`}
-                value={quantity(est.gpuHours)}
-                unit="GPU-hours a month"
+                label="What reaching your target saves"
+                detail={
+                  hasPrice
+                    ? `${lessTime(target)} of your cost · ${quantity(est.gpuHoursSaved)} GPU-hours`
+                    : `${lessTime(target)} of your GPU time`
+                }
+                value={hasPrice ? money(est.savingMonth, cur) : quantity(est.gpuHoursSaved)}
+                unit={hasPrice ? "a month" : "GPU-hours a month"}
+                strong
               />
-            )}
-            <Row
-              label="The same traffic, faster engine"
-              detail={`${quantity(est.gpus)} ÷ ${factor}`}
-              value={quantity(est.gpusNeeded, 2)}
-              unit="GPUs' worth of time"
-            />
-            <Row
-              label="You save"
-              detail={
-                hasPrice
-                  ? `${percent(est.share)} of your cost · ${quantity(est.gpuHoursSaved)} GPU-hours`
-                  : `${percent(est.share)} of your GPU time`
-              }
-              value={hasPrice ? money(est.savingMonth, cur) : quantity(est.gpuHoursSaved)}
-              unit={hasPrice ? "a month" : "GPU-hours a month"}
-              strong
-            />
-          </dl>
-          <p className="mt-3 text-[12.5px] leading-relaxed text-faint">
-            Assumes your traffic is like the traffic we measure on, multi-turn conversations of mixed length, and a
-            fleet sized to your traffic.
-          </p>
-        </div>
-      )}
+            </dl>
+          </>
+        )}
+        <p className="mt-3 text-[12.5px] leading-relaxed text-faint">
+          Assumes the same traffic as today, on a fleet sized to it.
+        </p>
+      </div>
 
-      <Basis profile={profile} />
+      <div className="flex items-start gap-3 border-t border-line bg-surface-2/40 px-6 py-5 sm:px-7">
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ok-quiet text-ok">
+          <CheckIcon size={14} />
+        </span>
+        <p className="text-[13.5px] leading-relaxed text-text">
+          We confirm your target with you on a call. When an improvement reaches it, we show it to you on your setup
+          before anything is rolled out.
+        </p>
+      </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-line px-6 py-4 sm:px-7">
-        <Link href="/portal/calls/book" className={btn({ variant: "primary" })}>
-          <CalendarIcon size={16} />
-          Plan a rollout call
-        </Link>
-        <Link href="/docs/rules" className={btn({ variant: "quiet" })}>
-          How it&apos;s measured
-        </Link>
+        {request ? (
+          <>
+            <Link href={`/portal/calls/book?request=${request}`} className={btn({ variant: "primary" })}>
+              <CalendarIcon size={16} />
+              Book a call
+            </Link>
+            <Link href={`/portal/requests/${request}`} className={btn({ variant: "quiet" })}>
+              <ArrowLeft size={16} />
+              Back to your request
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link href={requestHref(input)} className={btn({ variant: "primary" })}>
+              Send this as a request <ArrowRight size={16} />
+            </Link>
+            <Link href="/portal/calls/book" className={btn({ variant: "secondary" })}>
+              <CalendarIcon size={16} />
+              Book a call
+            </Link>
+          </>
+        )}
       </div>
     </Card>
   );
@@ -851,172 +850,6 @@ function Row({
   );
 }
 
-/** Where the number comes from: the measured profile, its two capacities and the champion. */
-function Basis({ profile }: { profile: ProfileLive }) {
-  return (
-    <div className="border-t border-line bg-surface-2/40 px-6 py-6 sm:px-7">
-      <p className="eyebrow">Basis</p>
-      <p className="mt-2 text-[14px] leading-snug text-text">
-        Based on our measured result for <span className="font-semibold">{profile.title}</span>
-      </p>
-      <div className="mt-4">
-        <CapacityBars profile={profile} />
-      </div>
-      <p className="mt-4 text-[12.5px] leading-relaxed text-muted">
-        Requests per second on one GPU within the profile&apos;s latency limits: the tuned baseline against the current
-        champion{profile.champion_version !== null ? `, v${profile.champion_version}` : ""}
-        {profile.champion_since ? ` since ${shortDate(profile.champion_since)}` : ""}.
-      </p>
-    </div>
-  );
-}
-
-function Competing({ profile, input, options }: { profile: ProfileLive; input: EstimateInput; options: Options }) {
-  return (
-    <Card>
-      <div className="px-6 py-7 sm:px-7">
-        <p className="inline-flex items-center gap-2 rounded-full bg-accent-quiet px-2.5 py-[3px] text-[12px] font-medium text-accent-ink">
-          <span aria-hidden className="live-dot" />
-          Live profile
-        </p>
-        <h2 id="estimate-result" className="font-display mt-4 text-[28px] leading-tight text-text">
-          Miners are competing on this setup
-        </h2>
-        <p className="mt-3 text-[14.5px] leading-relaxed text-muted">
-          {setupLine(input, options)} matches our live profile for {profile.title}. Your estimate appears here as soon
-          as its first faster engine is verified.
-        </p>
-        <div className="mt-6 flex flex-wrap gap-2">
-          <Link href={requestHref(input)} className={btn({ variant: "primary" })}>
-            Follow it as a request <ArrowRight size={16} />
-          </Link>
-          <Link href="/portal/calls/book" className={btn({ variant: "secondary" })}>
-            <CalendarIcon size={16} />
-            Book a call
-          </Link>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-const PART_LABEL: Record<Part, string> = { gpu: "GPU", model: "model", engine: "engine" };
-
-function listParts(parts: Part[]): string {
-  const words = parts.map((p) => PART_LABEL[p]);
-  if (words.length <= 1) return words.join("");
-  return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
-}
-
-function Unmeasured({
-  input,
-  options,
-  measured,
-  decimal,
-  onUseProfile,
-}: {
-  input: EstimateInput;
-  options: Options;
-  measured: ProfileLive[];
-  decimal: "." | ",";
-  onUseProfile: (p: ProfileLive) => void;
-}) {
-  const nums = numbers(input, decimal);
-  const cost = nums && nums.price !== null ? nums.gpus * nums.hours * nums.price : null;
-  const steps: [string, string][] = [
-    ["Send this setup", "One click: your GPUs, model and engine are filled in."],
-    ["We measure it", "A tuned baseline on your GPU type, then miners compete to beat it."],
-    ["See your savings", "From the measured gain, at your own price."],
-  ];
-  return (
-    <Card>
-      <div className="relative px-6 py-7 sm:px-7">
-        <div aria-hidden className="grid-paper pointer-events-none absolute inset-0 opacity-70" />
-        <div className="relative">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-quiet text-accent-ink">
-            <SparkIcon size={18} />
-          </span>
-          <h2 id="estimate-result" className="font-display mt-4 text-[28px] leading-tight text-text sm:text-[32px]">
-            We&apos;ll measure this setup
-          </h2>
-          <p className="mt-3 text-[14.5px] leading-relaxed text-muted">
-            <span className="font-medium text-text">{setupLine(input, options)}</span> is new to us. Send it as a
-            request: we pin a profile for it, measure its tuned baseline, and miners compete to make it faster. Your
-            estimate fills in here from that measured gain.
-          </p>
-          <ol className="mt-6 grid gap-3 sm:grid-cols-3">
-            {steps.map(([head, body], i) => (
-              <li key={head} className="rounded-[var(--radius-sm)] border border-line bg-surface/80 px-4 py-3.5">
-                <p className="text-[13.5px] font-semibold text-text">
-                  <span className="num mr-1.5 font-mono text-[12px] text-accent-ink">{i + 1}</span>
-                  {head}
-                </p>
-                <p className="mt-1 text-[12.5px] leading-snug text-muted">{body}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-6 flex flex-wrap gap-2">
-            <Link href={requestHref(input)} className={btn({ variant: "primary" })}>
-              Ask us to measure this setup <ArrowRight size={16} />
-            </Link>
-            <Link href="/portal/calls/book" className={btn({ variant: "secondary" })}>
-              <CalendarIcon size={16} />
-              Book a call
-            </Link>
-          </div>
-        </div>
-      </div>
-      {cost !== null && nums && (
-        <div className="border-t border-line px-6 py-6 sm:px-7">
-          <p className="text-[13.5px] font-medium text-text">Your GPU cost today</p>
-          <p className="num mt-0.5 font-mono text-[12px] text-muted">
-            {quantity(nums.gpus)} GPU{nums.gpus === 1 ? "" : "s"} × {unitPrice(nums.price, input.currency)} ×{" "}
-            {quantity(nums.hours)} h
-          </p>
-          <div className="mt-4 grid grid-cols-2 gap-6">
-            <Stat value={money(cost, input.currency)} label="a month" />
-            <Stat value={money(cost * 12, input.currency)} label="a year" />
-          </div>
-          <p className="mt-4 text-[13px] leading-relaxed text-muted">
-            What the faster engine saves on this appears here once your setup is measured.
-          </p>
-        </div>
-      )}
-      {measured.length > 0 && (
-        <div className="border-t border-line bg-surface-2/40 px-6 py-5 sm:px-7">
-          <p className="eyebrow">Measured today</p>
-          <ul className="mt-3 space-y-2.5">
-            {measured.map((p) => {
-              const diff = differences(input, p);
-              return (
-                <li
-                  key={p.profile_id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-surface px-4 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-[13.5px] font-medium leading-snug text-text">{p.title}</p>
-                    <p className="mt-0.5 text-[12.5px] text-muted">
-                      <span className="font-medium text-accent-ink">{pct(p.gain_pct)}</span> measured
-                      {diff.length > 0 && diff.length < 3 ? ` · differs from yours in ${listParts(diff)}` : ""}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onUseProfile(p)}
-                    className={btn({ variant: "secondary", size: "sm" })}
-                  >
-                    See its estimate
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-    </Card>
-  );
-}
-
 /** A number still to come: a quiet block where it will stand. */
 function Ghost({ label, size = "md" }: { label: string; size?: "lg" | "md" }) {
   return (
@@ -1034,37 +867,47 @@ function Ghost({ label, size = "md" }: { label: string; size?: "lg" | "md" }) {
 
 function Waiting({
   input,
-  measured,
-  onUseProfile,
+  decimal,
+  onChooseTarget,
 }: {
   input: EstimateInput;
-  measured: ProfileLive[];
-  onUseProfile: (p: ProfileLive) => void;
+  decimal: "." | ",";
+  onChooseTarget: () => void;
 }) {
   const id = useId();
+  const count = parseWhole(input.count);
+  const price = parseAmount(input.price, decimal);
   const parts: [string, boolean][] = [
-    ["GPU", Boolean(input.gpu && (input.gpu !== "other" || input.gpuOther.trim().length >= 2))],
-    ["Model", input.model.trim().length >= 2],
-    ["Engine", Boolean(input.engine && (input.engine !== "other" || input.engineOther.trim().length >= 2))],
+    [
+      "Your GPUs",
+      Boolean(input.gpu && (input.gpu !== "other" || input.gpuOther.trim().length >= 2)) &&
+        count !== null &&
+        Number.isInteger(count) &&
+        count >= 1 &&
+        count <= MAX_GPUS,
+    ],
+    ["Your target", false],
+    ["Your price (optional)", price !== null && Number.isFinite(price) && price > 0],
   ];
-  const first = measured[0];
   return (
     <Card className="border-dashed">
       <div className="px-6 py-7 sm:px-7">
-        <p className="eyebrow">Your estimate</p>
+        <p className="eyebrow">What reaching your target saves</p>
         <h2 id="estimate-result" className="sr-only">
-          Your estimate
+          What reaching your target saves
         </h2>
         <div className="mt-5" aria-hidden>
-          <Ghost size="lg" label="more capacity on each GPU" />
+          <Ghost size="lg" label="a month" />
           <div className="mt-7 grid grid-cols-2 gap-6 border-t border-dashed border-line-strong pt-6">
-            <Ghost label="saved a month" />
-            <Ghost label="saved a year" />
+            <Ghost label="a year" />
+            <Ghost label="less GPU time" />
           </div>
         </div>
         <div className="mt-7 rounded-[var(--radius-sm)] bg-surface-2/70 px-4 py-4">
           <p id={`${id}-need`} className="text-[14px] font-medium text-text">
-            Choose your GPU, model and engine to see your estimate.
+            {input.target.trim()
+              ? "Enter a target from 5% to 300% to see what reaching it saves."
+              : "Enter your target to see what reaching it saves."}
           </p>
           <ul aria-labelledby={`${id}-need`} className="mt-3 flex flex-wrap gap-2">
             {parts.map(([name, done]) => (
@@ -1077,25 +920,23 @@ function Waiting({
               >
                 {done ? <CheckIcon size={13} /> : <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-line-strong" />}
                 {name}
-                <span className="sr-only">{done ? " chosen" : " still to choose"}</span>
+                <span className="sr-only">{done ? " entered" : " still to enter"}</span>
               </li>
             ))}
           </ul>
-        </div>
-      </div>
-      {first && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface-2/40 px-6 py-5 sm:px-7">
-          <div className="min-w-0">
-            <p className="text-[13px] text-muted">Or start from our measured setup</p>
-            <p className="mt-0.5 text-[13.5px] font-medium leading-snug text-text">
-              {first.title} <span className="text-accent-ink">{pct(first.gain_pct)}</span>
-            </p>
-          </div>
-          <button type="button" onClick={() => onUseProfile(first)} className={btn({ variant: "secondary", size: "sm" })}>
-            Use this setup <ArrowRight size={14} />
+          <button type="button" onClick={onChooseTarget} className={btn({ variant: "secondary", size: "sm", className: "mt-4" })}>
+            <TargetIcon size={14} />
+            Choose a target
           </button>
         </div>
-      )}
+      </div>
+      <div className="border-t border-line bg-surface-2/40 px-6 py-5 sm:px-7">
+        <p className="eyebrow">How a target works</p>
+        <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
+          A target is extra capacity on the same GPUs: more requests per second, within your latency limits. The same
+          traffic then needs less GPU time. For example, +25% capacity means 20% less GPU time.
+        </p>
+      </div>
     </Card>
   );
 }

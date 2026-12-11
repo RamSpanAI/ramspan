@@ -1,78 +1,70 @@
-// Unit tests for the savings estimate. Run with `npm test` (node --test; Node reads the .ts module directly).
+// Unit tests for the Savings page's arithmetic and link. Run with `npm test` (node --test; Node reads the .ts module directly).
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
   EMPTY_INPUT,
   HOURS_24_7,
   currencySign,
-  differences,
   estimate,
   estimateHref,
   fromQuery,
-  gpuBase,
   hasSetup,
   hoursFor,
-  matchSetup,
-  measuredGain,
-  modelMatches,
+  lessTime,
   money,
   numbers,
   parseAmount,
   parseWhole,
-  percent,
   problems,
   quantity,
   requestHref,
   savedShare,
+  sharePct,
+  targetOf,
   toQuery,
   unitPrice,
 } from "./estimate.ts";
 
-// The live profile as the client API's /options returns it.
-const PROFILE = {
-  profile_id: "ramspan-p1-h100pcie-qwen38-27b-fp8",
-  version: "1.4.1",
-  title: "H100 PCIe 80 GB · Qwen3.8-27B-FP8 · vLLM v0.34.0",
-  hardware: "NVIDIA H100 PCIe 80GB",
-  model: "Qwen/Qwen3.8-27B-FP8",
-  engine: "vLLM v0.34.0",
-  baseline_rps: 0.394,
-  champion_rps: 0.43,
-  gain_pct: 9.1,
-  champion_version: 1,
-  champion_since: "2026-12-08T00:26:24.498Z",
-  submissions_total: 8,
-  updated_at: "2026-12-10T18:12:49.846Z",
-  match: { gpu: "h100_pcie", model: "Qwen/Qwen3.8-27B-FP8", engine: "vllm" },
-};
-
-const SETUP = { ...EMPTY_INPUT, gpu: "h100_pcie", count: "8", model: "Qwen/Qwen3.8-27B-FP8", engine: "vllm" };
+const SETUP = { ...EMPTY_INPUT, gpu: "h100_pcie", count: "8", model: "Qwen/Qwen3.8-27B-FP8", engine: "vllm", target: "25" };
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} is not close to ${b}`);
 
 /* ── arithmetic ── */
 
-test("the worked example: 8 GPUs at $3 an hour, 24/7, with a +9.1% gain", () => {
-  const e = estimate({ gain: 0.091, gpus: 8, hours: HOURS_24_7, price: 3 });
+test("the worked example: 8 GPUs at $3 an hour, 24/7, at a +25% target", () => {
+  const e = estimate({ gain: 0.25, gpus: 8, hours: HOURS_24_7, price: 3 });
   assert.equal(e.gpuHours, 5840);
   assert.equal(e.costMonth, 17_520);
-  close(e.share, 1 - 1 / 1.091);
-  close(e.savingMonth, 17_520 * (1 - 1 / 1.091));
-  close(e.savingYear, e.savingMonth * 12);
+  close(e.share, 0.2);
+  close(e.savingMonth, 3504);
+  close(e.savingYear, 42_048);
   assert.equal(money(e.costMonth, "USD"), "$17,520");
-  assert.equal(money(e.savingMonth, "USD"), "$1,461");
-  assert.equal(money(e.savingYear, "USD"), "$17,536");
-  assert.equal(percent(e.share), "8.3%");
-  assert.equal(quantity(e.gpusNeeded, 2), "7.33");
-  assert.equal(quantity(e.extraGpus, 2), "0.73");
-  assert.equal(quantity(e.gpuHoursSaved), "487");
+  assert.equal(money(e.savingMonth, "USD"), "$3,504");
+  assert.equal(money(e.savingYear, "USD"), "$42,048");
+  assert.equal(sharePct(e.share), "20%");
+  assert.equal(quantity(e.gpusNeeded, 2), "6.40");
+  assert.equal(quantity(e.gpuHoursSaved), "1,168");
+});
+
+test("from the inputs: the target is the gain", () => {
+  const n = numbers({ ...SETUP, price: "3" });
+  assert.deepEqual(n, { gain: 0.25, gpus: 8, hours: 730, price: 3 });
+  close(estimate(n).savingMonth, 3504);
+});
+
+test("less GPU time for a target, as a sentence shows it", () => {
+  assert.equal(lessTime(25), "20%");
+  assert.equal(lessTime(10), "9.1%");
+  assert.equal(lessTime(50), "33.3%");
+  assert.equal(lessTime(100), "50%");
+  assert.equal(lessTime(300), "75%");
 });
 
 test("without a price the estimate keeps the GPU time and leaves money empty", () => {
-  const e = estimate({ gain: 0.091, gpus: 2, hours: 730, price: null });
+  const e = estimate({ gain: 0.25, gpus: 2, hours: 730, price: null });
   assert.equal(e.costMonth, null);
   assert.equal(e.savingMonth, null);
   assert.equal(e.savingYear, null);
-  close(e.gpuHoursSaved, 1460 * (1 - 1 / 1.091));
+  close(e.gpuHoursSaved, 292);
   assert.equal(money(e.savingMonth, "USD"), "—");
 });
 
@@ -139,9 +131,13 @@ test("whole numbers", () => {
   assert.ok(Number.isNaN(parseWhole("8x")));
 });
 
-test("problems name what to fix; an empty price is fine", () => {
+test("problems name what to fix; an empty price or target is fine", () => {
   assert.deepEqual(problems(SETUP), {});
   assert.deepEqual(problems({ ...SETUP, price: "" }), {});
+  assert.deepEqual(problems({ ...SETUP, target: "" }), {});
+  assert.match(problems({ ...SETUP, target: "4" }).target, /5 to 300/);
+  assert.match(problems({ ...SETUP, target: "301" }).target, /5 to 300/);
+  assert.match(problems({ ...SETUP, target: "2x" }).target, /5 to 300/);
   assert.match(problems({ ...SETUP, count: "" }).count, /how many GPUs/);
   assert.match(problems({ ...SETUP, count: "0" }).count, /1 to 100,000/);
   assert.match(problems({ ...SETUP, count: "100001" }).count, /1 to 100,000/);
@@ -154,79 +150,24 @@ test("problems name what to fix; an empty price is fine", () => {
   assert.match(problems({ ...SETUP, model: "x".repeat(201) }).model, /200 characters/);
 });
 
-test("numbers are ready only without problems", () => {
-  assert.deepEqual(numbers({ ...SETUP, price: "3,50" }, ","), { gpus: 8, hours: 730, price: 3.5 });
-  assert.deepEqual(numbers({ ...SETUP, price: "" }), { gpus: 8, hours: 730, price: null });
+test("numbers are ready only with a target and without problems", () => {
+  assert.deepEqual(numbers({ ...SETUP, price: "3,50" }, ","), { gain: 0.25, gpus: 8, hours: 730, price: 3.5 });
+  assert.deepEqual(numbers({ ...SETUP, price: "" }), { gain: 0.25, gpus: 8, hours: 730, price: null });
   assert.equal(numbers({ ...SETUP, count: "0" }), null);
   assert.equal(numbers({ ...SETUP, price: "x" }), null);
+  assert.equal(numbers({ ...SETUP, target: "" }), null);
+  assert.equal(numbers({ ...SETUP, target: "400" }), null);
+  // the setup itself is not needed for the numbers
+  assert.deepEqual(numbers({ ...EMPTY_INPUT, count: "8", target: "25" }), { gain: 0.25, gpus: 8, hours: 730, price: null });
 });
 
-/* ── matching ── */
-
-test("GPU names reduce to their base, as the API reduces them", () => {
-  assert.equal(gpuBase("NVIDIA H100 PCIe 80GB (whole device, no MIG)"), "h100pcie");
-  assert.equal(gpuBase("H100 PCIe 80GB"), "h100pcie");
-  assert.equal(gpuBase("h100 pcie"), "h100pcie");
-  assert.equal(gpuBase("RTX 4090 24 GB"), "rtx4090");
-});
-
-test("models match by repository id or its last part, case aside", () => {
-  assert.ok(modelMatches("Qwen/Qwen3.8-27B-FP8", "Qwen/Qwen3.8-27B-FP8"));
-  assert.ok(modelMatches("  qwen/qwen3.8-27b-fp8 ", "Qwen/Qwen3.8-27B-FP8"));
-  assert.ok(modelMatches("Qwen3.8-27B-FP8", "Qwen/Qwen3.8-27B-FP8"));
-  assert.ok(!modelMatches("Qwen/Qwen3.8-27B", "Qwen/Qwen3.8-27B-FP8"));
-  assert.ok(!modelMatches("my-org/Qwen3.8-27B-FP8", "Qwen/Qwen3.8-27B-FP8"));
-  assert.ok(!modelMatches("", "Qwen/Qwen3.8-27B-FP8"));
-});
-
-test("the measured setup matches, with the profile's gain", () => {
-  const m = matchSetup(SETUP, [PROFILE]);
-  assert.equal(m.kind, "measured");
-  assert.equal(m.profile.profile_id, PROFILE.profile_id);
-  close(m.gain, 0.091);
-  assert.equal(matchSetup({ ...SETUP, model: "qwen3.8-27b-fp8" }, [PROFILE]).kind, "measured");
-  assert.equal(matchSetup({ ...SETUP, gpu: "other", gpuOther: "NVIDIA H100 PCIe" }, [PROFILE]).kind, "measured");
-});
-
-test("any other GPU, model or engine is a setup still to measure", () => {
-  assert.equal(matchSetup({ ...SETUP, gpu: "h100_sxm" }, [PROFILE]).kind, "unmeasured");
-  assert.equal(matchSetup({ ...SETUP, model: "Qwen/Qwen3.8-27B" }, [PROFILE]).kind, "unmeasured");
-  assert.equal(matchSetup({ ...SETUP, engine: "sglang" }, [PROFILE]).kind, "unmeasured");
-  assert.equal(matchSetup({ ...SETUP, engine: "other", engineOther: "vLLM" }, [PROFILE]).kind, "unmeasured");
-  assert.equal(matchSetup({ ...SETUP, gpu: "other", gpuOther: "H100 SXM" }, [PROFILE]).kind, "unmeasured");
-  assert.equal(matchSetup(SETUP, []).kind, "unmeasured");
-  assert.equal(matchSetup(SETUP, null).kind, "unmeasured");
-});
-
-test("a profile without its form ids never carries an estimate", () => {
-  const { match: _drop, ...bare } = PROFILE;
-  assert.equal(matchSetup(SETUP, [bare]).kind, "unmeasured");
-});
-
-test("a pinned setup without a measured gain shows no number", () => {
-  for (const p of [
-    { ...PROFILE, gain_pct: null },
-    { ...PROFILE, gain_pct: 0 },
-    { ...PROFILE, gain_pct: -2.4 },
-    { ...PROFILE, baseline_rps: null },
-  ]) {
-    assert.equal(matchSetup(SETUP, [p]).kind, "competing");
-    assert.equal(measuredGain(p), null);
-  }
-});
-
-test("an unfinished setup is incomplete", () => {
-  assert.equal(matchSetup(EMPTY_INPUT, [PROFILE]).kind, "incomplete");
-  assert.equal(matchSetup({ ...SETUP, model: " " }, [PROFILE]).kind, "incomplete");
-  assert.equal(matchSetup({ ...SETUP, engine: "" }, [PROFILE]).kind, "incomplete");
-  assert.equal(matchSetup({ ...SETUP, gpu: "other", gpuOther: "" }, [PROFILE]).kind, "incomplete");
-  assert.equal(matchSetup({ ...SETUP, engine: "other", engineOther: "x" }, [PROFILE]).kind, "incomplete");
-});
-
-test("differences name what sets a setup apart from a profile", () => {
-  assert.deepEqual(differences(SETUP, PROFILE), []);
-  assert.deepEqual(differences({ ...SETUP, engine: "sglang" }, PROFILE), ["engine"]);
-  assert.deepEqual(differences({ ...SETUP, gpu: "a100_80", model: "Qwen/Qwen3.8-27B" }, PROFILE), ["gpu", "model"]);
+test("the target reads as a whole percent from 5 to 300", () => {
+  assert.equal(targetOf({ ...EMPTY_INPUT, target: "25" }), 25);
+  assert.equal(targetOf({ ...EMPTY_INPUT, target: "5" }), 5);
+  assert.equal(targetOf({ ...EMPTY_INPUT, target: "300" }), 300);
+  assert.equal(targetOf({ ...EMPTY_INPUT, target: "" }), null);
+  assert.equal(targetOf({ ...EMPTY_INPUT, target: "4" }), null);
+  assert.equal(targetOf({ ...EMPTY_INPUT, target: "301" }), null);
 });
 
 /* ── showing numbers ── */
@@ -255,18 +196,22 @@ test("unit prices, quantities and percentages", () => {
   assert.equal(quantity(7.3327, 2), "7.33");
   assert.equal(quantity(123_456.7, 2), "123,457");
   assert.equal(quantity(45_000_000), "45M");
-  assert.equal(percent(0.0834), "8.3%");
-  assert.equal(percent(Number.NaN), "—");
+  assert.equal(sharePct(0.0834), "8.3%");
+  assert.equal(sharePct(0.8), "80%");
+  assert.equal(sharePct(1 / 1.1), "90.9%");
   assert.equal(currencySign("USD"), "$");
   assert.equal(currencySign("EUR"), "€");
 });
 
 /* ── the link ── */
 
-test("an estimate survives the address", () => {
+test("the inputs survive the address, the target included", () => {
   const input = { ...SETUP, price: "3,5", currency: "EUR", hours: "487" };
   const query = toQuery(input, ",");
-  assert.equal(query, "?gpu=h100_pcie&gpus=8&model=Qwen%2FQwen3.8-27B-FP8&engine=vllm&price=3.5&currency=EUR&hours=487");
+  assert.equal(
+    query,
+    "?gpu=h100_pcie&gpus=8&model=Qwen%2FQwen3.8-27B-FP8&engine=vllm&price=3.5&currency=EUR&hours=487&target=25",
+  );
   assert.deepEqual(fromQuery(new URLSearchParams(query)), {
     gpu: "h100_pcie",
     count: "8",
@@ -275,6 +220,7 @@ test("an estimate survives the address", () => {
     price: "3.5",
     currency: "EUR",
     hours: "487",
+    target: "25",
   });
 });
 
@@ -286,7 +232,15 @@ test("the address leaves out defaults, names only when chosen and prices that do
 
 test("the address keeps only sane values", () => {
   assert.deepEqual(
-    fromQuery({ gpu: "<script>", gpus: "-3", price: "-1", currency: "XYZ", hours: "lots", model: ["a/b", "c/d"] }),
+    fromQuery({
+      gpu: "<script>",
+      gpus: "-3",
+      price: "-1",
+      currency: "XYZ",
+      hours: "lots",
+      target: "25%",
+      model: ["a/b", "c/d"],
+    }),
     { model: "a/b" },
   );
   assert.equal(fromQuery({ model: "m".repeat(500) }).model.length, 200);
@@ -294,7 +248,7 @@ test("the address keeps only sane values", () => {
   assert.ok(!hasSetup({ price: "3" }));
 });
 
-test("a request's setup links to its estimate", () => {
+test("a request's setup and target link to the Savings page", () => {
   const setup = {
     gpu: { model: "h100_pcie", count: 8 },
     model: { name: "Qwen/Qwen3.8-27B-FP8" },
@@ -305,12 +259,16 @@ test("a request's setup links to its estimate", () => {
     "/portal/estimate?gpu=h100_pcie&gpus=8&model=Qwen%2FQwen3.8-27B-FP8&engine=vllm&request=req_7k2m9q",
   );
   assert.equal(estimateHref({ ...setup, gpu: { model: "l4", count: 1 } }), "/portal/estimate?gpu=l4&model=Qwen%2FQwen3.8-27B-FP8&engine=vllm");
+  assert.equal(
+    estimateHref(setup, "req_7k2m9q", 25),
+    "/portal/estimate?gpu=h100_pcie&gpus=8&model=Qwen%2FQwen3.8-27B-FP8&engine=vllm&target=25&request=req_7k2m9q",
+  );
 });
 
-test("a setup to measure opens the request form with GPUs, model and engine, never the price", () => {
+test("the request form opens with GPUs, model, engine and target, never the price", () => {
   assert.equal(
     requestHref({ ...SETUP, gpu: "l40s", count: "24", engine: "sglang", price: "1.80", currency: "EUR", hours: "487" }),
-    "/portal/requests/new?gpu=l40s&gpus=24&model=Qwen%2FQwen3.8-27B-FP8&engine=sglang&from=estimate",
+    "/portal/requests/new?gpu=l40s&gpus=24&model=Qwen%2FQwen3.8-27B-FP8&engine=sglang&target=25&from=estimate",
   );
   assert.equal(
     requestHref({ ...EMPTY_INPUT, gpu: "other", gpuOther: "RTX 4090", engine: "other", engineOther: "LMDeploy" }),
