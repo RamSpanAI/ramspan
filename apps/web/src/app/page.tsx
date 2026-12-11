@@ -368,10 +368,7 @@ function ChampionPanel({ data }: { data: Overview }) {
       <dl className="grid grid-cols-3 border-t border-line">
         <PanelCell label="In evaluation" value={queue.admitted_active} />
         <PanelCell label="Waiting, free" value={queue.waiting_list} />
-        <PanelCell
-          label="Workers ready"
-          value={`${capacity.workers_ready}/${capacity.workers_total}`}
-        />
+        <PanelCell label="Submitting" value="Free" />
       </dl>
       <div className="flex items-center justify-between gap-3 border-t border-line bg-surface-2/60 px-6 py-3">
         <span className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
@@ -794,6 +791,7 @@ function LiveBoard({ data }: { data: Overview }) {
           <p className="mt-1.5 text-[16px] font-semibold text-text">
             Up to {days} days of GPU work can be booked
           </p>
+          {capacity.capacity_centi_gpu_hours > 0 && (
           <div className="mt-6">
             <div className="flex items-baseline justify-between">
               <span className="num font-mono text-[28px] tracking-[-0.02em] text-text">
@@ -820,11 +818,9 @@ function LiveBoard({ data }: { data: Overview }) {
               list.
             </p>
           </div>
+          )}
           <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-line pt-5">
-            <MiniStat
-              label="Workers"
-              value={`${capacity.workers_ready}/${capacity.workers_total}`}
-            />
+            <MiniStat label="Submitting" value="Free" />
             <MiniStat label="Active" value={queue.admitted_active} />
             <MiniStat label="Waiting" value={queue.waiting_list} />
           </dl>
@@ -838,9 +834,10 @@ function LiveBoard({ data }: { data: Overview }) {
                 no rounds.
               </Notice>
             ) : (
-              <Notice tone="warn" title="The queue is full or paused">
-                {capacity.reason} You can still run the free checks and join the
-                waiting list.
+              <Notice tone="info" title="New submissions join the waiting list">
+                Submitting is free. New submissions wait on the free waiting
+                list and are admitted in order as GPU time is booked. You can
+                run the free checks any time.
               </Notice>
             )}
           </div>
