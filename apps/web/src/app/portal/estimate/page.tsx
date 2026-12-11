@@ -4,7 +4,7 @@ import { fromQuery } from "@/lib/estimate";
 import { getOptions, requireAccount } from "@/lib/portal-api";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Savings estimate" };
+export const metadata: Metadata = { title: "Savings" };
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -27,16 +27,16 @@ export default async function EstimatePage({ searchParams }: { searchParams: Pro
     <PortalPage>
       {request && <BackLink href={`/portal/requests/${request}`}>Back to the request</BackLink>}
       <PortalHeader
-        eyebrow="Savings estimate"
+        eyebrow="Savings"
         title={
           <>
-            What the faster engine <span className="display-accent">saves you</span>
+            What reaching your target <span className="display-accent">saves you</span>
           </>
         }
-        lede="Enter your GPUs and what one GPU-hour costs you. The estimate uses the gain we measured on that same GPU, model and engine."
+        lede="Enter your GPUs, what one GPU-hour costs you and the extra capacity you are aiming for. We work out what reaching that target saves, at your own price."
       />
       <div className="mt-8 sm:mt-10">
-        <SavingsEstimate options={options} initial={initial} />
+        <SavingsEstimate options={options} initial={initial} request={request} />
       </div>
     </PortalPage>
   );

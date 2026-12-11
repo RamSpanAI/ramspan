@@ -149,7 +149,7 @@ export function PortalDashboard({
         )}
         <div className="order-3 grid gap-8 lg:order-none lg:col-start-2 lg:row-start-2">
           {profile && <LiveProfilePanel profile={profile} />}
-          <EstimateCard profile={profile} />
+          <EstimateCard />
         </div>
       </div>
     </PortalPage>
