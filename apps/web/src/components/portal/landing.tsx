@@ -144,7 +144,9 @@ function HowItWorks() {
               From your setup to a <span className="display-accent">faster engine.</span>
             </>
           }
+          lede="Watch a client go from a new account to live results in under three minutes, then read the steps below."
         />
+        <Walkthrough />
         <ol className="mt-14 grid gap-px overflow-hidden rounded-[var(--radius-card)] border border-line bg-line md:grid-cols-3">
           {steps.map((s, i) => (
             <li key={s.title} className="reveal flex flex-col bg-bg p-7 sm:p-8" style={{ "--i": i } as CSSProperties}>
@@ -162,6 +164,34 @@ function HowItWorks() {
         </ol>
       </div>
     </section>
+  );
+}
+
+/** A short silent walkthrough with on-screen captions; it loads only when the visitor presses play. */
+function Walkthrough() {
+  return (
+    <figure className="reveal mt-12">
+      <div
+        className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-bg"
+        style={{ boxShadow: "var(--shadow-lift)" }}
+      >
+        <video
+          className="block aspect-[8/5] w-full bg-bg"
+          controls
+          playsInline
+          preload="none"
+          poster="/videos/ramspan-client-walkthrough.jpg"
+          aria-label="Client portal walkthrough: create an account, describe a setup, see live results and savings, book a call and follow progress"
+        >
+          <source src="/videos/ramspan-client-walkthrough.mp4" type="video/mp4" />
+          <source src="/videos/ramspan-client-walkthrough.webm" type="video/webm" />
+        </video>
+      </div>
+      <figcaption className="mt-4 text-[14px] leading-relaxed text-muted">
+        <span className="font-medium text-text">Walkthrough · 2 min 46 s.</span> Create an account, describe your setup,
+        see live results and what your target saves, book a call, then follow progress and deploy steps.
+      </figcaption>
+    </figure>
   );
 }
 
