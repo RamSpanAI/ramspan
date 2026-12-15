@@ -10,8 +10,8 @@ import {
   SparkIcon,
   WaveIcon,
 } from "@/components/portal/icons";
-import { ProofCard } from "@/components/portal/live-profile";
 import { CONTAINER } from "@/components/portal/page";
+import { WalkthroughCard } from "@/components/portal/walkthrough";
 import { pct, type ProfileLive } from "@/lib/portal-types";
 import clsx from "clsx";
 import Link from "next/link";
@@ -23,7 +23,7 @@ const BOOK_HREF = `/portal/signup?next=${encodeURIComponent("/portal/calls/book"
 export function PortalLanding({ profile }: { profile: ProfileLive | null }) {
   return (
     <>
-      <Hero profile={profile} />
+      <Hero />
       <HowItWorks />
       <WhatWeNeed />
       <Faq profile={profile} />
@@ -32,7 +32,7 @@ export function PortalLanding({ profile }: { profile: ProfileLive | null }) {
   );
 }
 
-function Hero({ profile }: { profile: ProfileLive | null }) {
+function Hero() {
   return (
     <section className="relative overflow-hidden border-b border-line">
       <div aria-hidden className="grid-paper pointer-events-none absolute inset-0" />
@@ -69,24 +69,12 @@ function Hero({ profile }: { profile: ProfileLive | null }) {
               </Link>
             </p>
           </div>
-          <div className="rise rise-2 min-w-0">{profile ? <ProofCard profile={profile} /> : <ProofPlaceholder />}</div>
+          <div className="rise rise-2 min-w-0">
+            <WalkthroughCard />
+          </div>
         </div>
       </div>
     </section>
-  );
-}
-
-function ProofPlaceholder() {
-  return (
-    <div className="rounded-[20px] border border-line bg-surface/90 p-8" style={{ boxShadow: "var(--shadow-lift)" }}>
-      <p className="eyebrow">Live profile</p>
-      <p className="font-display mt-4 text-[28px] leading-tight text-text">
-        Every gain is measured on the GPU before it counts.
-      </p>
-      <p className="mt-3 text-[15px] leading-relaxed text-muted">
-        The open profile&apos;s baseline and champion appear here as soon as the results service answers.
-      </p>
-    </div>
   );
 }
 
@@ -144,9 +132,7 @@ function HowItWorks() {
               From your setup to a <span className="display-accent">faster engine.</span>
             </>
           }
-          lede="Watch a client go from a new account to live results in under three minutes, then read the steps below."
         />
-        <Walkthrough />
         <ol className="mt-14 grid gap-px overflow-hidden rounded-[var(--radius-card)] border border-line bg-line md:grid-cols-3">
           {steps.map((s, i) => (
             <li key={s.title} className="reveal flex flex-col bg-bg p-7 sm:p-8" style={{ "--i": i } as CSSProperties}>
@@ -164,34 +150,6 @@ function HowItWorks() {
         </ol>
       </div>
     </section>
-  );
-}
-
-/** A short silent walkthrough with on-screen captions; it loads only when the visitor presses play. */
-function Walkthrough() {
-  return (
-    <figure className="reveal mt-12">
-      <div
-        className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-bg"
-        style={{ boxShadow: "var(--shadow-lift)" }}
-      >
-        <video
-          className="block aspect-[8/5] w-full bg-bg"
-          controls
-          playsInline
-          preload="none"
-          poster="/videos/ramspan-client-walkthrough.jpg"
-          aria-label="Client portal walkthrough: create an account, describe a setup, see live results and savings, book a call and follow progress"
-        >
-          <source src="/videos/ramspan-client-walkthrough.mp4" type="video/mp4" />
-          <source src="/videos/ramspan-client-walkthrough.webm" type="video/webm" />
-        </video>
-      </div>
-      <figcaption className="mt-4 text-[14px] leading-relaxed text-muted">
-        <span className="font-medium text-text">Walkthrough · 2 min 46 s.</span> Create an account, describe your setup,
-        see live results and what your target saves, book a call, then follow progress and deploy steps.
-      </figcaption>
-    </figure>
   );
 }
 
