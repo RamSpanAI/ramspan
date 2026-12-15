@@ -46,15 +46,19 @@ export function WalkthroughCard({ className }: { className?: string }) {
           }}
           className="group relative block w-full cursor-pointer focus-visible:outline-none"
         >
-          <Image
-            src={`${SRC}-card.jpg`}
-            alt=""
-            width={1280}
-            height={800}
-            priority
-            sizes="(min-width: 1024px) 520px, 100vw"
-            className="block aspect-[8/5] w-full object-cover"
-          />
+          {/* A light and a dark still; the stylesheet shows the one that matches the theme. */}
+          {(["", "-dark"] as const).map((v) => (
+            <Image
+              key={v || "light"}
+              src={`${SRC}-card${v}.jpg`}
+              alt=""
+              width={1280}
+              height={800}
+              priority
+              sizes="(min-width: 1024px) 520px, 100vw"
+              className={clsx("aspect-[8/5] w-full object-cover", v ? "only-dark" : "only-light")}
+            />
+          ))}
           <span
             aria-hidden
             className="absolute inset-0 transition-colors group-hover:bg-black/[0.03] group-focus-visible:bg-black/[0.05]"

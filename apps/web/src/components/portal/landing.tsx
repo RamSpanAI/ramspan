@@ -34,10 +34,16 @@ export function PortalLanding({ profile }: { profile: ProfileLive | null }) {
 
 function Hero() {
   return (
-    <section className="relative overflow-hidden border-b border-line">
+    <section className="relative overflow-hidden lg:flex lg:min-h-[calc(100dvh-64px)] lg:flex-col lg:justify-center">
       <div aria-hidden className="grid-paper pointer-events-none absolute inset-0" />
       <div aria-hidden className="glow glow-drift pointer-events-none absolute -right-40 -top-48 h-[720px] w-[720px]" />
-      <div className={clsx(CONTAINER, "relative pb-16 pt-12 sm:pt-20 lg:pb-24 lg:pt-24")}>
+      {/* The hero fades into the next section's colour, so the page flows on without a hard band. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-48"
+        style={{ background: "linear-gradient(to bottom, transparent, var(--surface))" }}
+      />
+      <div className={clsx(CONTAINER, "relative pb-20 pt-12 sm:pt-20 lg:pb-28 lg:pt-14")}>
         <div className="grid items-center gap-12 lg:grid-cols-[1.12fr_1fr] lg:gap-16">
           <div className="min-w-0">
             <p className="eyebrow rise">
@@ -74,6 +80,13 @@ function Hero() {
           </div>
         </div>
       </div>
+      <a
+        href="#how-it-works"
+        aria-label="How it works"
+        className="rise rise-4 absolute bottom-8 left-1/2 hidden h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full border border-line bg-surface/80 text-muted backdrop-blur transition-[color,translate] duration-200 hover:translate-y-0.5 hover:text-text lg:inline-flex"
+      >
+        <ChevronDown size={17} />
+      </a>
     </section>
   );
 }
@@ -122,8 +135,8 @@ function HowItWorks() {
     },
   ];
   return (
-    <section className="border-b border-line bg-surface">
-      <div className={clsx(CONTAINER, "py-20 sm:py-28")}>
+    <section id="how-it-works" className="scroll-mt-16 border-b border-line bg-surface">
+      <div className={clsx(CONTAINER, "pb-20 pt-14 sm:pb-28 sm:pt-16")}>
         <SectionHead
           index="01"
           label="How it works"
