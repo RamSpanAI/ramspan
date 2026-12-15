@@ -207,6 +207,16 @@ body {
   background: radial-gradient(closest-side, var(--glow), transparent);
 }
 
+/* Images that come in a light and a dark version: show the one that matches the theme. */
+.only-light,
+.only-dark {
+  display: block;
+}
+:root[data-theme="dark"] .only-light,
+:root:not([data-theme="dark"]) .only-dark {
+  display: none;
+}
+
 .link {
   color: var(--text);
   text-decoration: underline;
