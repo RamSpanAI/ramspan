@@ -174,20 +174,12 @@ export function StatePill({ state, label }: { state: string; label?: string }) {
             "not_promoted",
             "rejected_screen",
             "rejected_preflight",
-            "review_rejected",
             "expired_unregistered",
           ].includes(state)
         ? "danger"
         : ["operator_failed", "withdrawn", "rolled_back"].includes(state)
           ? "warn"
-          : [
-                "in_review",
-                "result_held",
-                "ready_for_promotion",
-                "reproduce_queued",
-              ].includes(
-                state,
-              )
+          : ["ready_for_promotion", "reproduce_queued"].includes(state)
             ? "info"
             : ["waitlisted", "invited", "preflight_passed"].includes(
                   state,

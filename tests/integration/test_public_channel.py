@@ -7,26 +7,15 @@ every write is refused, and so are sign-in, personal data, the demo controls and
 
 from __future__ import annotations
 
-import dataclasses
-import time
-
 import pytest
 from fastapi.testclient import TestClient
 from ramspan_api.main import create_app
-from ramspan_api.services import control
-from ramspan_api.services.control import DEMO_REVIEW_REASON
 from ramspan_api.store.db import tx
-from ramspan_api.store.schema import reviews, submissions
+from ramspan_api.store.schema import submissions
 from sqlalchemy import func, select
 
 from .helpers import (
-    ATTEMPTS,
-    admit_submission,
-    bring_workers_online,
-    drain,
     make_ctx,
-    only_measurement_noise,
-    state,
     submit_fixture,
 )
 
@@ -59,7 +48,6 @@ def public(ctx):
         ("get", "/v1/miner/submissions"),
         ("post", "/v1/miner/preflight"),
         ("post", "/v1/worker/lease"),
-        ("get", "/v1/appeals"),
         ("get", "/v1/validator/workspace"),
         ("get", "/openapi.json"),
         # a write is refused even on a path whose read is public
@@ -99,36 +87,6 @@ def test_the_same_actions_still_work_locally(ctx):
 def test_there_is_no_guest_sign_in_any_more(ctx):
     local = TestClient(create_app(ctx))
     assert local.post("/v1/auth/guest").status_code in {404, 405}
-
-
-def test_the_stand_in_reviewer_is_off_by_default_and_labels_what_it_approves(ctx):
-    bring_workers_online(ctx)
-    # a native kernel is flagged for a person; the simulated evaluation is noisy, so resubmit as a miner would
-    sub_id, outcomes = None, []
-    for attempt in range(ATTEMPTS):
-        bring_workers_online(ctx)  # readiness expires in 120 s, and resubmitting takes longer than that
-        sub = submit_fixture(ctx, "miner-ada", "native-paged-kv-kernel", variant=attempt)
-        admit_submission(ctx, sub["submission_id"], "miner-ada")
-        drain(ctx)
-        st = state(ctx, sub["submission_id"])
-        if st.state == "in_review":
-            sub_id = sub["submission_id"]
-            break
-        outcomes.append(st.outcome_code)
-    if not sub_id and only_measurement_noise(outcomes):
-        pytest.skip(f"this worker's champion score rejected every attempt: {outcomes}")
-    assert sub_id, f"no submission reached review in {ATTEMPTS} attempts: {outcomes}"
-    assert control.auto_review(ctx) == 0  # off unless configured
-    ctx.settings = dataclasses.replace(ctx.settings, demo_auto_review_s=1)
-    time.sleep(1.2)
-    assert control.auto_review(ctx) == 1
-    with tx(ctx.engine) as conn:
-        rv = conn.execute(select(reviews).where(reviews.c.submission_id == sub_id)).first()
-        assert rv.decision == "approve" and rv.reasons == DEMO_REVIEW_REASON
-        assert conn.execute(select(submissions.c.state).where(submissions.c.id == sub_id)).scalar_one() in {
-            "ready_for_promotion",
-            "promoted",
-        }
 
 
 def test_the_waiting_list_is_shown_in_the_order_invitations_go_out(ctx):

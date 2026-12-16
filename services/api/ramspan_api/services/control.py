@@ -14,13 +14,12 @@ from ..store.db import advisory_lock, now, tx
 from ..store.schema import (
     chain_observations,
     profile_versions,
-    reviews,
     submissions,
     workers,
 )
 from . import banks
 from .context import WORKER_HEARTBEAT_FRESH_S, AppContext
-from .queue import expire_leases, release_held_results
+from .queue import expire_leases, finish_settled
 from .settlement import settle
 from .weight_documents import ensure_weight_document
 
@@ -100,6 +99,8 @@ def tick(ctx: AppContext, produce_block: bool = True) -> dict:
         conn.execute(
             update(workers).where(workers.c.last_heartbeat < stale, workers.c.ready).values(ready=False)
         )
+    # settled results whose window has passed are made final first, so a winner is promoted in this same tick
+    out["results_final"] = finish_settled(ctx)
     for pid in _profiles(ctx):
         with tx(ctx.engine) as conn:
             # commit the next question bank a day ahead and reveal the seeds of banks that have ended
@@ -113,8 +114,6 @@ def tick(ctx: AppContext, produce_block: bool = True) -> dict:
             # sign a fresh weight result for validators when the plan changed or the last one nears expiry
             if ensure_weight_document(conn, ctx, pid) is not None:
                 out["weight_documents"] = out.get("weight_documents", 0) + 1
-    out["auto_reviewed"] = auto_review(ctx)
-    out["results_released"] = release_held_results(ctx)
     return out
 
 
@@ -124,42 +123,3 @@ def _profiles(ctx: AppContext) -> list[str]:
             r.profile_id
             for r in conn.execute(select(profile_versions.c.profile_id).where(profile_versions.c.active))
         ]
-
-
-DEMO_REVIEW_REASON = (
-    "Approved automatically by the public demo's stand-in reviewer after the published delay. "
-    "On a real network a person reviews each flagged winner against the published criteria."
-)
-
-
-def auto_review(ctx: AppContext) -> int:
-    """Public demo only: approve reviews that have waited longer than the configured delay.
-
-    Off unless RAMSPAN_DEMO_AUTO_REVIEW_S is set, and never outside demo mode. Without it the public demo
-    would stall at review forever, because no person is signed in as a reviewer there. Every approval it
-    makes says so in its recorded reasons.
-    """
-    delay = ctx.settings.demo_auto_review_s
-    if not (ctx.settings.demo_features and delay > 0):
-        return 0
-    from .queue import review_criteria
-    from .review import decide_review
-    from .seed import identity
-
-    cutoff = now() - timedelta(seconds=delay)
-    with tx(ctx.engine) as conn:
-        due = conn.execute(
-            select(reviews.c.id).where(reviews.c.decision.is_(None), reviews.c.opened_at < cutoff)
-        ).all()
-    reviewer = identity("reviewer-1")[1].ss58_address
-    for row in due:
-        decide_review(
-            ctx,
-            row.id,
-            reviewer,
-            "approve",
-            DEMO_REVIEW_REASON,
-            {c["id"]: True for c in review_criteria()},
-            False,
-        )
-    return len(due)

@@ -171,8 +171,7 @@ function Hero({ data, margin }: { data: Overview; margin: string }) {
             <p className="rise rise-2 mt-8 max-w-xl text-[18px] leading-[1.6] text-muted sm:text-[19px]">
               RamSpan pays for software changes that let one fixed GPU serve
               more useful AI requests. Every challenger is measured against the
-              reigning champion&apos;s fixed score and wins only when the gain
-              is real.
+              reigning champion&apos;s fixed score, and a real gain wins.
             </p>
             <div className="rise rise-3 mt-9 flex flex-wrap items-center gap-3">
               <Link

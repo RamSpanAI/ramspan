@@ -858,7 +858,6 @@ def evaluate(
         "stage": "full",
         "simulated": _sim(params),
         "seed_manifest": {**seed_manifest(seed, list(items), None, True), "bank_id": bank.bank_id},
-        "review_flags": [params.review_flag] if params.review_flag else [],
     }
     # the bank's traffic scripts, varied by each reading's own drand round
     reading_seeds = [
@@ -1118,7 +1117,7 @@ def _fast_checks(
 ) -> dict:
     """Checks rule 1.0: a challenger whose reading clears runs the cheap checks first and stops at the first it
     fails. Order: the context bands (from the reading's own runs, no GPU time), the memory evidence, question
-    quality, short requests, real conversations, the soak. A winner still passes every check."""
+    quality, short requests, real conversations, the soak."""
     ctl_w, live_w, soak_w = profile.check_windows_s()
     base = champion_calibration["capacity_milli_rps"] / 1000
     checks: dict = {}

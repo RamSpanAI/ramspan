@@ -113,28 +113,6 @@ type View = {
     below_gain_ppm?: number | null;
     champion_milli_rps: number | null;
   }[];
-  reviews: {
-    id: string;
-    reviewer: string;
-    decision: string | null;
-    criteria: {
-      id: string;
-      title: string;
-      passed?: boolean;
-      flagged?: boolean;
-    }[];
-    reasons: string | null;
-    due_at: string;
-    decided_at: string | null;
-  }[];
-  appeals: {
-    id: string;
-    status: string;
-    kind: string;
-    grounds: string;
-    decision_reason: string | null;
-    due_at: string;
-  }[];
   reports: {
     id: string;
     kind: string;
@@ -488,62 +466,6 @@ export default async function SubmissionPage({
                 ))}
             </Card>
           )}
-
-          {v.reviews.length > 0 && (
-            <Card
-              title="Review"
-              subtitle="A rejection must cite a failed criterion."
-            >
-              {v.reviews.map((r) => (
-                <div
-                  key={r.id}
-                  className="border-b border-line py-3 last:border-0"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Pill
-                      tone={
-                        r.decision === "approve"
-                          ? "ok"
-                          : r.decision === "reject"
-                            ? "danger"
-                            : "info"
-                      }
-                    >
-                      {r.decision ?? "open"}
-                    </Pill>
-                    <span className="text-[12px] text-muted">
-                      {r.decided_at ? (
-                        <>
-                          {"decided "}
-                          <TimeAgo at={r.decided_at} />
-                        </>
-                      ) : (
-                        `due ${when(r.due_at)}`
-                      )}
-                    </span>
-                  </div>
-                  <ul className="mt-2 grid gap-1 sm:grid-cols-2">
-                    {r.criteria.map((c) => (
-                      <li key={c.id} className="text-[12px] text-muted">
-                        {c.passed === undefined ? "•" : c.passed ? "✓" : "✗"}{" "}
-                        {c.title}
-                        {c.flagged && (
-                          <span className="ml-1.5">
-                            <Pill tone="warn">flagged</Pill>
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                  {r.reasons && (
-                    <p className="mt-2 text-[12px] leading-relaxed text-muted">
-                      {r.reasons}
-                    </p>
-                  )}
-                </div>
-              ))}
-            </Card>
-          )}
         </div>
 
         <div className="space-y-5">
@@ -613,6 +535,13 @@ export default async function SubmissionPage({
                   first. A challenger that clears it then answers the
                   week&apos;s quality questions, and a winner also passes the
                   memory, short-request, multi-turn and soak checks.
+                </dd>
+              </div>
+              <div>
+                <dt className="font-medium text-text">Promotion</dt>
+                <dd>
+                  A challenger that clears the rule and passes every check is
+                  promoted automatically, in admission order.
                 </dd>
               </div>
             </dl>

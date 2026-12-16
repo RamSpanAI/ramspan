@@ -7,7 +7,7 @@
 | Data | Where | Loss means |
 |---|---|---|
 | Admissions, champions, comparisons, audit | PostgreSQL | you cannot say who was admitted or who won |
-| Artifacts and reports | object store (local directory in this build) | you cannot replay or review |
+| Artifacts and reports | object store (local directory in this build) | you cannot replay or inspect them |
 | Profile versions | database plus `config/profiles/` in git | rules become unverifiable |
 | Signing keys | external signer | you cannot sign admissions or weight results |
 
@@ -16,7 +16,7 @@
 - Database: nightly base backup plus continuous WAL archiving. Verify the archive, not just the job exit
   code.
 - Artifacts: content-addressed; replicate the bucket and verify a sample by hash.
-- Keep at least 35 days, and keep the audit log for as long as the dispute window plus a margin.
+- Keep at least 35 days, and keep the audit log for as long as the subnet runs.
 
 ## Restore
 

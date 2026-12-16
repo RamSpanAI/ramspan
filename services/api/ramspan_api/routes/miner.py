@@ -1,11 +1,11 @@
-"""Miner routes: free preflight, free admission to the queue, withdrawal, appeals."""
+"""Miner routes: free preflight, free admission to the queue, withdrawal."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, Form, Header, UploadFile
 from pydantic import BaseModel, Field
 
-from ..services import intake, public, review
+from ..services import intake, public
 from ..services.context import AppContext, ServiceError
 from .deps import get_ctx, idempotent, require_session
 
@@ -15,10 +15,6 @@ MAX_UPLOAD = 20 * 1024 * 1024
 
 class WithdrawIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
-
-
-class AppealIn(BaseModel):
-    grounds: str = Field(min_length=20, max_length=2000)
 
 
 @router.post("/preflight")
@@ -65,13 +61,3 @@ def withdraw(
     sess: dict = Depends(require_session),
 ) -> dict:
     return intake.withdraw(ctx, submission_id, sess["hotkey"], body.reason)
-
-
-@router.post("/submissions/{submission_id}/appeal")
-def appeal(
-    submission_id: str,
-    body: AppealIn,
-    ctx: AppContext = Depends(get_ctx),
-    sess: dict = Depends(require_session),
-) -> dict:
-    return review.open_appeal(ctx, submission_id, sess["hotkey"], body.grounds)

@@ -2,7 +2,7 @@
 
 The hosted site runs in network mode (see `public-site.md`). This runbook is the network
 deployment. Public deployment, production databases and GPU rentals each need separate authorization;
-what follows is the procedure to review before asking for it.
+what follows is the procedure to read before asking for it.
 
 ## Components
 
@@ -26,6 +26,8 @@ what follows is the procedure to review before asking for it.
 
 - `RAMSPAN_ENV`: `demo`, `local` or `testnet`. `mainnet` is refused by this build.
 - `RAMSPAN_DATABASE_URL`, `RAMSPAN_ARTIFACT_DIR` (or the S3-compatible equivalent when implemented).
+- `RAMSPAN_SETTLE_S` — how long every finished evaluation settles before the controller makes it final from its
+  stored score; a winner is then promoted automatically. 0 (the default) makes it final at once.
 - `RAMSPAN_PUBLIC_ORIGIN` — the origin check and the sign-in challenge both use it, and the client portal's
   deployment steps link the champion's code under it (`/v1/champions/<version>/artifact`).
 - Client portal: the API door's `location ^~ /v1/client/` (`infra/nginx/ramspan-api.conf`) needs the proxy key and

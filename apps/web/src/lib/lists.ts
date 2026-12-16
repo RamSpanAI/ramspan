@@ -42,7 +42,7 @@ export const MINER_SORT_OPTIONS = [
 export const PAGE_SIZES = [25, 50, 100] as const;
 export const DEFAULT_SIZE = 25;
 
-/** The states each status filter covers; mirrors the API. In review and held results share "evaluating". */
+/** The states each status filter covers; mirrors the API. A settling result shows as "evaluating". */
 export const STATUS_STATES: Record<string, string[]> = {
   queued: ["preflight_passed", "waitlisted", "invited", "admitted"],
   screening: ["screening"],
@@ -51,8 +51,7 @@ export const STATUS_STATES: Record<string, string[]> = {
     "evaluating",
     "reproduce_queued",
     "reproducing",
-    "in_review",
-    "result_held",
+    "settling",
     "ready_for_promotion",
   ],
   king: ["promoted"],
@@ -60,7 +59,6 @@ export const STATUS_STATES: Record<string, string[]> = {
     "not_promoted",
     "rejected_preflight",
     "rejected_screen",
-    "review_rejected",
     "expired_unregistered",
   ],
   closed: ["withdrawn", "operator_failed", "rolled_back"],

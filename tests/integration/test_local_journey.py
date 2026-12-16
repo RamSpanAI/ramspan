@@ -4,14 +4,13 @@ import pytest
 from ramspan_api.services import control
 from ramspan_api.store import audit
 from ramspan_api.store.db import tx
-from ramspan_api.store.schema import champions, comparisons, reviews, submissions, weight_plans
+from ramspan_api.store.schema import audit_events, champions, comparisons, submissions, weight_plans
 from sqlalchemy import select
 from substrateinterface import Keypair
 
 from .helpers import (
     ATTEMPTS,
     admit_submission,
-    approve_review,
     bring_workers_online,
     drain,
     make_ctx,
@@ -45,9 +44,16 @@ def test_failing_and_passing_challengers_end_to_end(ctx):
     win = winning_submission(ctx, "miner-ada", "fragmentation-aware-allocator", "promoted")
     w = state(ctx, win["submission_id"])
     with tx(ctx.engine) as conn:
-        # every winner is held for review before promotion; this one's review approved it
-        rev = conn.execute(select(reviews).where(reviews.c.submission_id == w.id)).first()
-        assert rev is not None and rev.decision == "approve"
+        # promotion is automatic: the winner was cleared, then crowned, with nothing in between
+        actions = [
+            a
+            for (a,) in conn.execute(
+                select(audit_events.c.action)
+                .where(audit_events.c.subject_id.in_([w.id, f"{w.profile_id}:1"]))
+                .order_by(audit_events.c.id)
+            )
+        ]
+        assert actions.index("cleared_for_promotion") < actions.index("champion_promoted"), actions
         cur = conn.execute(select(champions).where(champions.c.status == "current")).first()
         assert cur.version == 1 and cur.author_hotkey == w.hotkey
         plan = conn.execute(select(weight_plans).order_by(weight_plans.c.created_at.desc())).first()
@@ -71,17 +77,11 @@ def test_failing_and_passing_challengers_end_to_end(ctx):
         assert ok and n > 20, bad
 
 
-def test_a_flagged_winner_waits_for_a_person(ctx):
+def test_a_winner_with_native_code_is_promoted_automatically_like_any_other(ctx):
     bring_workers_online(ctx)
-    win = winning_submission(ctx, "miner-ada", "native-paged-kv-kernel", "in_review")
-    with tx(ctx.engine) as conn:
-        rv = conn.execute(select(reviews).where(reviews.c.submission_id == win["submission_id"])).first()
-    flagged = {c["id"] for c in rv.criteria if c.get("flagged")}
-    assert flagged == {"native_review"}, rv.criteria
-    approve_review(ctx, win["submission_id"])
-    for _ in range(2):
-        control.tick(ctx)
-    assert state(ctx, win["submission_id"]).state == "promoted"
+    win = winning_submission(ctx, "miner-ada", "native-paged-kv-kernel", "promoted")
+    w = state(ctx, win["submission_id"])
+    assert w.outcome_code == "promoted" and w.ready_since is not None
 
 
 def test_a_close_first_reading_gets_a_second_and_both_are_recorded(ctx, monkeypatch):
@@ -182,11 +182,6 @@ def test_a_profile_can_require_another_evaluation_group_to_reproduce_the_winner(
         for _ in range(2):
             control.tick(ctx)
         w = state(ctx, sub["submission_id"])
-        if w.state == "in_review":
-            approve_review(ctx, sub["submission_id"])  # winner is held for review before promotion
-            for _ in range(2):
-                control.tick(ctx)
-            w = state(ctx, sub["submission_id"])
         outcomes.append((w.state, w.outcome_code, w.outcome_summary))
         if w.state == "promoted":
             break
@@ -220,12 +215,6 @@ def winning_submission(ctx, miner: str, fixture: str, expected: str) -> dict:
         admit_submission(ctx, sub["submission_id"], miner)
         drain(ctx)
         w = state(ctx, sub["submission_id"])
-        if w.state == "in_review" and expected != "in_review":
-            approve_review(ctx, sub["submission_id"])  # every winner is held for review before promotion
-            drain(ctx)
-            for _ in range(2):
-                control.tick(ctx)
-            w = state(ctx, sub["submission_id"])
         if w.state == expected:
             return {**sub, "attempts": attempts}
         assert w.state == "not_promoted" and w.outcome_summary, (w.state, w.outcome_code, w.outcome_summary)

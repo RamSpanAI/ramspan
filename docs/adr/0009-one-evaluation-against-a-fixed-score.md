@@ -3,8 +3,8 @@
 **Status:** accepted, 2026-09-22. Amended by ADR 0016: a champion's score is the score it won with; only the
 tuned baseline is measured on its own.
 
-**Context.** Each promotion used to need a triage evaluation, five paired confirmation blocks and a human
-review: about 62 GPU-hours booked per admission and up to ten working days of review. The champion was
+**Context.** Each promotion used to need a triage evaluation and five paired confirmation blocks: about
+62 GPU-hours booked per admission and up to ten working days before a winner was promoted. The champion was
 re-measured in every block and recalibrated weekly. The operator asked for a faster, simpler flow.
 
 **Decision.**
@@ -14,8 +14,7 @@ re-measured in every block and recalibrated weekly. The operator asked for a fas
 - A challenger gets one evaluation: offline quality, then one reading that steps up a 3% grid from the fixed
   score until a rate fails. At or below 5% loses, at or above 9% wins, and in between one more reading
   decides (the average must exceed 5%). Winner checks run once each, for winners only.
-- A winner is held before promotion; an automatic check marks native code, third-party components
-  or a reported flag for closer attention.
+- A challenger that clears the rule and passes every check is promoted automatically, in admission order.
 - A queued challenger runs against the champion current at its turn. A winner measured against an older
   champion is re-compared by arithmetic, `(1 + G) / (1 + G_new) − 1`; nothing is measured again. A rules
   change or a rollback re-runs the evaluation at the same key with no new fee.

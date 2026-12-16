@@ -17,5 +17,5 @@ measured. The winner checks are unchanged and still follow the quality pass.
 
 **Consequences.** A losing evaluation takes about 30 to 40 minutes instead of about two hours, so a worker
 evaluates three to four times as many submissions a day; a winner's evaluation takes as long as before.
-Nothing that decides a win changes: every winner still passes the same quality gate and winner checks. A
+The quality gate and the winner checks are unchanged. A
 losing result no longer reports offline accuracy. The booking per admission stays at its upper bound.

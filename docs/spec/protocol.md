@@ -19,17 +19,17 @@ share a leaderboard. *Where: `ramspan_protocol.rules`.*
 ## 2. Submission lifecycle
 
 States and the events between them are a single table (`ramspan_protocol.state`). Terminal states never move
-again, except that an upheld appeal reopens a rejected review.
+again.
 
 ```
-preflight_passed [→ waitlisted ⇄ invited] → admitted → screening → eval_queued → evaluating
-  → ready_for_promotion → promoted
-  (a winner: evaluating → in_review → ready_for_promotion)
-  (only if the profile sets reproduce_winners: evaluating → reproduce_queued → reproducing → [in_review →] ready_for_promotion)
+preflight_passed [→ waitlisted ⇄ invited] → admitted → screening → eval_queued → evaluating → promoted
 ```
 
-Exits: `rejected_preflight`, `rejected_screen`, `not_promoted`, `review_rejected`, `expired_unregistered`,
-`operator_failed`, `withdrawn`. Submitting is free at every step (ADR 0015).
+A submission goes from evaluating to promoted when its score beats the champion's: promotion is automatic and
+follows admission order.
+
+Exits: `rejected_preflight`, `rejected_screen`, `not_promoted`, `expired_unregistered`, `operator_failed`,
+`withdrawn`. Submitting is free at every step (ADR 0015).
 
 ### 2.1 Free preflight
 
@@ -115,8 +115,8 @@ checks once each: pooled band attainment over its passing runs,
 memory evidence (a tighter-budget reading that misses the margin gets one more), P-ctl, P-live at 90% of
 its capacity, and a 1-hour soak at 90%.
 
-A winner is held before promotion while its criteria are checked; an automatic check marks native code
-in the change, third-party components, or a reported flag for closer attention. A profile can set
+A challenger that clears the rule and passes every check is promoted automatically, in admission order. The
+operator's signed result is the outcome, and every validator sets its weights from it. A profile can set
 `reproduce_winners`, which has a worker of
 another evaluation group repeat the reading once before promotion; it is off by default. *Where: `ramspan_evaluator.pipeline`, `ramspan_api.services.queue`.*
 
@@ -210,7 +210,7 @@ submission with a changed artifact and fresh tests; readings are never pooled ac
 - **Completion order:** free. Workers run different submissions at once.
 - **Promotion order:** admission order. A later submission cannot be promoted while *any* earlier
   admission is still active, whatever stage it is in. Priority is lost only at a terminal state; leases
-  bound every running stage, so the barrier always releases.
+  bound every running stage and a settle window ends on its own, so the barrier always releases.
 - **Leases:** 2 h screening, 24 h evaluation, 8 h reproduction. An expiry requeues the job once at the
   same admission key; a second expiry ends the submission as an operator failure.
 - **Reservations:** each admission books screening plus the expected work of one evaluation (2.41
@@ -238,7 +238,7 @@ submission with a changed artifact and fresh tests; readings are never pooled ac
   contains. A later champion may supersede earlier components; the code does not claim that all historical
   patches accumulate.
 - Registration is not needed to preflight. It is needed to join the queue and to receive weight: a winner
-  whose hotkey is no longer registered at approval waits in `ready_for_promotion` until it is registered
+  whose hotkey is no longer registered when it clears the rule waits until it is registered
   again, within a published grace period. The incumbent keeps earning meanwhile. If the grace ends, the successor expires and the
   incumbent stays.
 - Rewards follow the hotkey, resolved to a UID at each weight publication, so a reused UID number never

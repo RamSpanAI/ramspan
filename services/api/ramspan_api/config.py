@@ -38,12 +38,9 @@ class Settings:
     # Origins allowed to send state-changing requests. The web app's proxy sets the origin from its own
     # configuration, so this lists the RamSpan web deployments, never arbitrary sites.
     allowed_origins: tuple[str, ...] = ()
-    # Public demo only: approve a technically passing submission after this many seconds, as a labelled
-    # stand-in for the human reviewer. 0 keeps every review with a person.
-    demo_auto_review_s: int = 0
-    # How long a finished result that did not win is held before it is final (a winner is always held for
-    # review). 0: final at once.
-    result_hold_s: int = 0
+    # A short settle window for every finished evaluation, winner or not: when it ends the controller makes the
+    # result final from its stored score, and a winner is promoted automatically. 0: final at once.
+    settle_s: int = 0
     # The operator platform's secret for the question banks. Each period's seed is derived from it, so it must
     # never reach a repository or a worker; workers receive only the current period's seed.
     bank_secret: bytes | None = None
@@ -110,8 +107,7 @@ def load_settings() -> Settings:
             ).split(",")
             if o.strip()
         ),
-        demo_auto_review_s=int(os.environ.get("RAMSPAN_DEMO_AUTO_REVIEW_S", "0")),
-        result_hold_s=max(0, int(os.environ.get("RAMSPAN_RESULT_HOLD_S", "0"))),
+        settle_s=max(0, int(os.environ.get("RAMSPAN_SETTLE_S", "0"))),
         bank_secret=_bank_secret(env),
         chain_endpoint=os.environ.get("RAMSPAN_CHAIN_ENDPOINT", "").strip()
         or DEFAULT_ENDPOINTS.get(network, ""),

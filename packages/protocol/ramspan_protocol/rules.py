@@ -113,8 +113,8 @@ class ChecksRule(Frozen):
 
     Version 1.0, fast checks: shorter short-request, conversation and soak runs, and the cheap checks first. A
     challenger stops at the first check it fails: the context bands (from the reading's own runs), then the
-    memory evidence, then question quality, then short requests, real conversations and the soak. Who wins does
-    not change: a winner still passes every check. The number of quality questions is the question bank's
+    memory evidence, then question quality, then short requests, real conversations and the soak. The checks
+    themselves are the same as before. The number of quality questions is the question bank's
     ``offline_long`` + ``offline_general``.
     """
 
@@ -205,6 +205,7 @@ class Deadlines(Frozen):
     max_lease_retries: int = 1
     quorum_wait_s: int = 7 * 24 * 3600
     max_quorum_reschedules: int = 1
+    # the next two stay in the published body, and so in its hash, of every profile version; nothing reads them
     review_s: int = 14 * 24 * 3600
     review_extension_s: int = 14 * 24 * 3600
     registration_grace_s: int = 14 * 24 * 3600

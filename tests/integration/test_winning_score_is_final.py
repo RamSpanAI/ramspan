@@ -14,9 +14,9 @@ from __future__ import annotations
 import json
 
 import pytest
-from ramspan_api.services import public, queue, settlement
+from ramspan_api.services import public, queue
 from ramspan_api.services.queue import current_champion
-from ramspan_api.store.db import now, tx
+from ramspan_api.store.db import tx
 from ramspan_api.store.schema import champions, jobs, submissions, workers
 from ramspan_worker.runner import execute
 from sqlalchemy import select, update
@@ -27,9 +27,11 @@ from .helpers import (
     artifact_bytes,
     bring_workers_online,
     drain,
+    end_settle_window,
     make_ctx,
     profile,
     provider,
+    settling_winner,
     state,
     submit_fixture,
 )
@@ -43,17 +45,8 @@ def ctx(tmp_path):
 
 
 def _crown(ctx, without_winner_checks: bool = False) -> tuple[str, dict, int]:
-    """A winner judged on w-op-1, approved in review. Returns its id, its evaluation and its expected score."""
-    bring_workers_online(ctx, ("w-op-1",))
-    for variant in range(ATTEMPTS):
-        sub = submit_fixture(ctx, "miner-ada", "fragmentation-aware-allocator", variant=variant)
-        sid = sub["submission_id"]
-        admit_submission(ctx, sid, "miner-ada")
-        drain(ctx, workers=("w-op-1",))
-        if state(ctx, sid).state == "in_review":
-            break
-    else:
-        pytest.skip(f"no winner in {ATTEMPTS} attempts; the simulated measurement is noisy")
+    """A winner judged on w-op-1, promoted automatically. Returns its id, its evaluation and its expected score."""
+    sid = settling_winner(ctx, "miner-ada", "fragmentation-aware-allocator")
     with tx(ctx.engine) as conn:
         job = conn.execute(
             select(jobs).where(jobs.c.submission_id == sid, jobs.c.stage == "full", jobs.c.status == "done")
@@ -63,21 +56,9 @@ def _crown(ctx, without_winner_checks: bool = False) -> tuple[str, dict, int]:
             stripped = {k: v for k, v in full.items() if k != "as_champion"}
             conn.execute(update(jobs).where(jobs.c.id == job.id).values(result=stripped))
         row = conn.execute(select(submissions).where(submissions.c.id == sid)).first()
-        p = ctx.profile(conn, row.profile_id)
         champ = current_champion(conn, row.profile_id)
         score = int(champ.capacity_milli_rps * (1 + row.bound_gain_ppm / 1e6))
-        queue.transition(
-            conn,
-            ctx,
-            sid,
-            "review_approve",
-            ready_since=now(),
-            bound_gain_ppm=row.bound_gain_ppm,
-            compared_champion_version=champ.version,
-            compared_rule_hash=p.rule_hash(),
-        )
-        fresh = conn.execute(select(submissions).where(submissions.c.id == sid)).first()
-        assert settlement.promote(conn, ctx, p, fresh, champ.version)
+    assert end_settle_window(ctx, sid) == "promoted"
     return sid, full, score
 
 

@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 
+import pytest
 from alembic import command
 from alembic.config import Config
 from ramspan_api.config import ROOT, load_settings
-from ramspan_api.services import control, intake, queue, review, seed
+from ramspan_api.services import control, intake, queue, seed
 from ramspan_api.services import workers as workers_svc
 from ramspan_api.services.context import AppContext, ArtifactStore, baseline_fixture, load_trusted_fixtures
 from ramspan_api.signing import ServiceSigner
 from ramspan_api.store.db import make_engine, tx
-from ramspan_api.store.schema import reviews, submissions
+from ramspan_api.store.schema import submissions
 from ramspan_miner.artifact import pack, sign_artifact
 from ramspan_miner.fixtures import by_name, manifest_for, variant_patch
 from ramspan_protocol.rules import ProfileVersion
@@ -143,22 +145,35 @@ def state(ctx, sub_id: str):
         return conn.execute(select(submissions).where(submissions.c.id == sub_id)).first()
 
 
-def approve_review(ctx, sub_id: str, reviewer_key: str = "reviewer-1") -> dict:
-    hk, _ = hotkey(reviewer_key)
-    with tx(ctx.engine) as conn:
-        rid = conn.execute(
-            select(reviews.c.id).where(reviews.c.submission_id == sub_id, reviews.c.decision.is_(None))
-        ).scalar()
-    crit = {c["id"]: True for c in queue.review_criteria()}
-    return review.decide_review(
-        ctx, rid, hk, "approve", "All published criteria passed in the demo review.", crit, False
-    )
+def with_settle_window(ctx, seconds: int = 3600):
+    """The same context with a settle window: every finished evaluation stops in "settling" until it ends."""
+    return dataclasses.replace(ctx, settings=dataclasses.replace(ctx.settings, settle_s=seconds))
 
 
-def confirm_if_held(ctx, sub_id: str, workers=("w-op-1", "w-op-2")) -> None:
-    """Every winner is held for review before promotion; approve it so the journey can reach promoted."""
-    if state(ctx, sub_id).state == "in_review":
-        approve_review(ctx, sub_id)
-        drain(ctx, workers=workers)
-        for _ in range(2):
-            control.tick(ctx)
+def settling_winner(ctx, miner_key: str, fixture: str, workers=("w-op-1",)) -> str:
+    """A winner stopped in its settle window, before promotion, so a test can look at it first. A result that
+    did not win is made final at once, so the miner can send again."""
+    waiting = with_settle_window(ctx)
+    outcomes: list[str | None] = []
+    for variant in range(ATTEMPTS):
+        bring_workers_online(ctx, workers)
+        sub = submit_fixture(ctx, miner_key, fixture, variant=variant)
+        sid = sub["submission_id"]
+        admit_submission(waiting, sid, miner_key)
+        drain(waiting, workers=workers)
+        row = state(ctx, sid)
+        if row.state == "settling" and row.outcome_code is None:
+            return sid
+        queue.finish_settled(ctx)  # this context has no window: final now
+        outcomes.append(state(ctx, sid).outcome_code)
+    if only_measurement_noise(outcomes):
+        pytest.skip(f"this worker's champion score rejected every attempt: {outcomes}")
+    raise AssertionError(f"no winner in {ATTEMPTS} attempts: {outcomes}")
+
+
+def end_settle_window(ctx, sub_id: str) -> str:
+    """End the window now: the controller makes the result final from its stored score and promotes a winner
+    automatically. Returns the state it ends in."""
+    queue.finish_settled(ctx)
+    control.tick(ctx)
+    return state(ctx, sub_id).state

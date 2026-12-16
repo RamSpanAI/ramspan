@@ -120,7 +120,7 @@
      "submission_id": "sub_01m33eegk2k3t4ydhp6s",
      "hotkey": "5FjfVQ…xEai",
      "lineage": "native-paged-kv",
-     "method": "A CUDA kernel packs KV blocks tightly so more tokens fit in the same budget. Native code, so a winner goes to a person before promotion.",
+     "method": "A CUDA kernel packs KV blocks tightly so more tokens fit in the same budget.",
      "mechanism": "allocation",
      "trusted_fixture": "native-paged-kv-kernel",
      "state": "not_promoted",
@@ -541,7 +541,7 @@
     "code": "margin_not_cleared",
     "summary": "Not a winner: gain 2.92% does not exceed the 5.00% margin"
    },
-   "method": "A CUDA kernel packs KV blocks tightly so more tokens fit in the same budget. Native code, so a winner goes to a person before promotion.",
+   "method": "A CUDA kernel packs KV blocks tightly so more tokens fit in the same budget.",
    "mechanism": "allocation",
    "trusted_fixture": "native-paged-kv-kernel",
    "changed_paths": null,
@@ -586,8 +586,6 @@
      "champion_milli_rps": 754
     }
    ],
-   "reviews": [],
-   "appeals": [],
    "reports": [
     {
      "id": "rep_01m33efnag8j90zygpct",
@@ -737,8 +735,6 @@
      "champion_milli_rps": null
     }
    ],
-   "reviews": [],
-   "appeals": [],
    "reports": [
     {
      "id": "rep_01m33efmbcjd464qr2wh",
@@ -868,8 +864,6 @@
      "champion_milli_rps": 485
     }
    ],
-   "reviews": [],
-   "appeals": [],
    "reports": [
     {
      "id": "rep_01m33eexyvs483t6rwsf",

@@ -196,12 +196,12 @@ Failing any of them means the submission is not promoted.
 **Fast checks (Profile 1.4.0, ADR 0021).** The checks run cheapest first and stop at the first one that
 fails: the context bands (from the reading's own runs, no GPU time), the memory evidence, question quality,
 then short requests for **5 minutes**, real conversations for **10 minutes** and a **20-minute soak**, at the
-same rates as above. Who wins does not change: a winner still passes every check, and a challenger that fails
-one skips the rest. Earlier profile versions keep the order and lengths above.
+same rates as above. The checks themselves are the same as before, and a challenger that fails one skips the
+rest. Earlier profile versions keep the order and lengths above.
 
 ### 8. Promotion
 
-Promotions happen in
+A challenger that clears the rule and passes every check is promoted automatically. Promotions happen in
 admission order, not in finishing order. When a champion is crowned, its patches are published (any miner
 can fetch them with `ramspan-miner champion-code`) and **every worker measures the new champion's fixed
 score again**: a search, three 20-minute confirmation runs, the tighter-budget score, the short-request

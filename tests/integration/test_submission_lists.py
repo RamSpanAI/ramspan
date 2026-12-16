@@ -26,7 +26,7 @@ def world(tmp_path):
     """Four submissions from three miners, in different states, with distinct activity times."""
     ctx = make_ctx(tmp_path)
     at = now()
-    # ada #1 won, ada #2 is still finalizing a high gain, bao did not win, cyd waits in the queue; each is moved
+    # ada #1 won, ada #2 is still settling with a high gain, bao did not win, cyd waits in the queue; each is moved
     # on before the next is sent (a miner has one active submission at a time)
     sent = [
         ("miner-ada", "fragmentation-aware-allocator", 0, dict(state="promoted", bound_gain_ppm=40_000, m=4)),
@@ -34,7 +34,7 @@ def world(tmp_path):
             "miner-ada",
             "fragmentation-aware-allocator",
             1,
-            dict(state="result_held", bound_gain_ppm=900_000, m=1),
+            dict(state="settling", bound_gain_ppm=900_000, m=1),
         ),
         ("miner-bao", "evict-quarter", 0, dict(state="not_promoted", bound_gain_ppm=-20_000, m=3)),
         ("miner-cyd", "native-paged-kv-kernel", 0, dict(state="admitted", m=2)),
@@ -97,10 +97,10 @@ def test_the_status_filters_split_every_submission_and_match_the_dashboard_count
 def test_sorting_by_gain_never_places_a_result_by_a_gain_that_is_not_public_yet(world):
     ctx, ids = world
     page = public.submissions_page(ctx, sort="gain")
-    # public gains first, best first; the finalizing result (its 90% gain unpublished) sorts with no gain
+    # public gains first, best first; the settling result (its 90% gain unpublished) sorts with no gain
     assert ids_of(page)[:2] == [ids[0], ids[2]]
-    held = next(i for i in page["items"] if i["submission_id"] == ids[1])
-    assert held["bound_gain_ppm"] is None and held["state_label"] == "Finalizing"
+    settling = next(i for i in page["items"] if i["submission_id"] == ids[1])
+    assert settling["bound_gain_ppm"] is None and settling["state_label"] == "Evaluating"
     assert ids_of(page).index(ids[1]) >= 2
 
     assert ids_of(public.submissions_page(ctx, sort="updated")) == [ids[1], ids[3], ids[2], ids[0]]
@@ -127,7 +127,7 @@ def test_every_miner_is_listed_searchable_and_sortable(world):
     bao_hk = hotkey("miner-bao")[0]
     assert public.miners_page(ctx, sort="sent")["items"][0]["hotkey"] == ada
     assert public.miners_page(ctx, sort="won")["items"][0]["hotkey"] == ada
-    # the held 90% gain is not public: ada's best is the 4% win
+    # the settling 90% gain is not public: ada's best is the 4% win
     assert public.miners_page(ctx, sort="gain")["items"][0]["best_bound_gain_ppm"] == 40_000
     found = public.miners_page(ctx, q=public.mask_hotkey(bao_hk))
     assert [m["hotkey"] for m in found["items"]] == [public.mask_hotkey(bao_hk)]
