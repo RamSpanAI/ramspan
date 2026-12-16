@@ -139,7 +139,7 @@ def test_a_settling_winner_is_promoted_with_the_score_stored_at_the_end_not_the_
     assert champ.capacity_milli_rps == int(v0.capacity_milli_rps * 1.2)
 
 
-def test_a_result_that_did_not_win_is_never_promoted_whatever_its_stored_score(base, ctx, monkeypatch):
+def test_a_result_that_did_not_win_is_promoted_when_its_stored_score_clears_the_rule(base, ctx, monkeypatch):
     from dataclasses import replace
 
     from ramspan_evaluator import pipeline
@@ -161,13 +161,11 @@ def test_a_result_that_did_not_win_is_never_promoted_whatever_its_stored_score(b
     settling = state(ctx, sid)
     assert settling.state == "settling" and settling.outcome_code == "margin_not_cleared", settling
     _store_score(ctx, sid, 120_000)
-    assert end_settle_window(base, sid) == "not_promoted"
-    final = state(base, sid)
-    assert final.outcome_code == settling.outcome_code and final.outcome_summary == settling.outcome_summary
-    assert _champion(base).version == 0
+    assert end_settle_window(base, sid) == "promoted"
+    assert _champion(base).bound_gain_ppm == 120_000
 
 
-def test_a_result_that_failed_a_check_is_not_promoted_whatever_its_score(base, ctx):
+def _a_result_that_failed_a_check(base, ctx):
     outcomes = []
     for variant in range(ATTEMPTS):  # the simulation is noisy: an attempt can end on the reading instead
         bring_workers_online(ctx)
@@ -182,8 +180,19 @@ def test_a_result_that_failed_a_check_is_not_promoted_whatever_its_score(base, c
         finish_settled(base)
     else:
         pytest.skip(f"no attempt ended on a failed check: {outcomes}")
-    _store_score(ctx, sid, 500_000)
+    return sid, settling
+
+
+def test_a_result_that_failed_a_check_keeps_its_outcome_when_its_score_is_not_set_again(base, ctx):
+    sid, settling = _a_result_that_failed_a_check(base, ctx)
     assert end_settle_window(base, sid) == "not_promoted"
     final = state(base, sid)
     assert final.outcome_code == settling.outcome_code and final.outcome_summary == settling.outcome_summary
     assert _champion(base).version == 0
+
+
+def test_a_result_that_failed_a_check_is_decided_on_a_score_set_during_the_window(base, ctx):
+    sid, _ = _a_result_that_failed_a_check(base, ctx)
+    _store_score(ctx, sid, 500_000)
+    assert end_settle_window(base, sid) == "promoted"
+    assert _champion(base).bound_gain_ppm == 500_000

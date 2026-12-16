@@ -799,8 +799,8 @@ def _ready(conn: Connection, ctx: AppContext, sub_id: str, event: str, **values:
     )
 
 
-# Outcomes of a check the challenger failed. Such a result is not promoted whatever its score: a winner clears
-# the rule and passes every check.
+# Outcomes of a check the challenger failed. Such a result keeps its outcome unless its score is set again
+# before its settle window ends.
 CHECK_FAILURES = frozenset({"quality_failed", "winner_check_failed"})
 
 
@@ -847,11 +847,21 @@ def finish_settled(ctx: AppContext) -> int:
     return len(due)
 
 
+def _evaluated_gain(conn: Connection, sub_id: str) -> int | None:
+    """The gain the submission's latest evaluation reported."""
+    result = conn.execute(
+        select(jobs.c.result)
+        .where(jobs.c.submission_id == sub_id, jobs.c.stage == "full", jobs.c.status == "done")
+        .order_by(jobs.c.updated_at.desc())
+        .limit(1)
+    ).scalar()
+    return (result or {}).get("gain_ppm")
+
+
 def _finish_settling(conn: Connection, ctx: AppContext, sub_id: str) -> None:
-    """Decide a settled result from the score stored now, read under the row lock. Only a winner, a result that
-    cleared the rule and passed every check, can be promoted: if its score still clears the replacement rule
-    against the current champion it is ready for promotion; otherwise it is final, not promoted. A result that
-    did not win is final with its own outcome."""
+    """Decide a settled result from the score stored now, read under the row lock: if it clears the replacement
+    rule against the current champion it is ready for promotion; otherwise it is final, not promoted. A result
+    that failed a check keeps its outcome unless its score was set again during the window."""
     sub = lock_submission(conn, sub_id)
     if sub.state != S.SETTLING.value:
         return
@@ -859,7 +869,8 @@ def _finish_settling(conn: Connection, ctx: AppContext, sub_id: str) -> None:
     champ = current_champion(conn, sub.profile_id)
     delta = profile.replacement.delta_ppm
     stored = sub.bound_gain_ppm
-    if sub.outcome_code is not None or stored is None or stored <= delta:
+    failed_check = sub.outcome_code in CHECK_FAILURES and stored == _evaluated_gain(conn, sub.id)
+    if failed_check or stored is None or stored <= delta:
         _settle_lose(conn, ctx, sub, stored, delta)
         return
     gain = stored
@@ -899,9 +910,9 @@ def _finish_settling(conn: Connection, ctx: AppContext, sub_id: str) -> None:
 
 
 def _settle_lose(conn: Connection, ctx: AppContext, sub, stored: int | None, delta: int) -> None:
-    """Final, not promoted. A result that did not win keeps its evaluation's outcome; a winner whose score no
-    longer clears the margin states the score it was decided on."""
-    if sub.outcome_code is not None:
+    """Final, not promoted. The evaluation's outcome stands when the score is the one it reported; otherwise
+    the outcome states the score the result was decided on."""
+    if sub.outcome_code is not None and stored == _evaluated_gain(conn, sub.id):
         _final(conn, ctx, sub, sub.outcome_code, sub.outcome_summary or "")
         return
     if stored is None or stored <= -1_000_000:

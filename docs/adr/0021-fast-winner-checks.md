@@ -28,7 +28,7 @@ Checks rule 1.0 (`{"version": "1.0", "short_request_minutes": 5, "live_minutes":
 - **Cheap checks first, stop at the first failure.** After a reading that clears: the context bands (from the
   reading's runs, no GPU time), the memory evidence, question quality, the short-request run, the conversation
   run, the soak. A challenger stops at the first check it fails; the checks after it are recorded as not run.
-  Who wins does not change: a winner still passes every check.
+  The checks themselves are the same as before; only their order and length change.
 - **Shorter runs.** Short requests 5 minutes, real conversations 10 minutes, soak 20 minutes, each at the same
   rate as before. The accuracy-under-load gate still pools the reading's runs and the soak.
 - **Fewer quality questions.** The profile's question bank asks 1,000 quality questions (800 long-context, 200
