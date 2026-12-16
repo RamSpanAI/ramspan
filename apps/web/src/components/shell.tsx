@@ -37,25 +37,21 @@ export function Wordmark({ className, size = 21 }: { className?: string; size?: 
 }
 
 /**
- * The RamSpan mark. A crescent arc spans one memory cell held in its
- * mouth: memory the GPU already has, turned into space for more work. Reads as an arc and as a
- * block of RAM, and stays legible down to 16 px.
+ * The RamSpan mark: a ram's horn curling around one memory cell. A dark tile with a cream horn on the light
+ * theme and the reverse on the dark theme; the cell keeps the accent colour. Legible down to 16 px.
  */
 export function Logomark({ size = 28, title = "RamSpan" }: { size?: number; title?: string }) {
-  const id = `mark-${size}`;
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" role="img" aria-label={title} className="shrink-0">
-      <defs>
-        <mask id={id}>
-          <rect width="32" height="32" fill="#fff" />
-          <circle cx="24.5" cy="16" r="8.5" fill="#000" />
-        </mask>
-      </defs>
-      <circle cx="16" cy="16" r="13.5" fill="var(--ink)" mask={`url(#${id})`} />
-      <rect x="18.6" y="12.6" width="6.8" height="6.8" rx="2" fill="var(--accent)" />
+    <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label={title} className="shrink-0">
+      <rect width="64" height="64" rx="15" fill="var(--ink)" />
+      <path d={HORN} fill="var(--bg)" />
+      <rect x="32.39" y="26.31" width="8.56" height="8.56" rx="2.23" fill="var(--accent)" />
     </svg>
   );
 }
+
+const HORN =
+  "M29.74 33.11C29.82 34.59 30.27 36.24 31.32 37.69C32.37 39.13 33.97 40.37 35.94 41.05C37.91 41.73 40.24 41.84 42.54 41.19C44.84 40.54 47.1 39.14 48.83 37.06C50.57 34.99 51.77 32.25 52.07 29.25C52.37 26.24 51.77 22.97 50.19 20.03C48.61 17.08 46.05 14.47 42.81 12.74C39.57 11.02 35.66 10.2 31.68 10.6C27.71 11 23.68 12.61 20.33 15.35C16.97 18.09 14.32 21.95 12.94 26.41C11.56 30.86 11.47 35.9 12.86 40.7C14.26 45.5 17.15 50.04 21.22 53.5L28.18 43.18C25.9 41.35 24.22 38.89 23.37 36.24C22.51 33.59 22.47 30.76 23.17 28.21C23.87 25.67 25.32 23.41 27.2 21.76C29.08 20.11 31.39 19.08 33.72 18.77C36.05 18.45 38.4 18.84 40.38 19.81C42.37 20.77 43.99 22.29 45.04 24.06C46.08 25.83 46.55 27.84 46.44 29.74C46.34 31.64 45.66 33.42 44.61 34.81C43.55 36.21 42.12 37.21 40.62 37.72C39.11 38.23 37.53 38.24 36.16 37.85C34.79 37.46 33.63 36.66 32.84 35.68C32.05 34.69 31.59 33.54 31.62 32.43Z";
 
 export function TopNav({ account }: { account?: NavAccount | null }) {
   const path = usePathname();
