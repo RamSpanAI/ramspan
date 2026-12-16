@@ -33,7 +33,6 @@ from ..store.schema import (
     comparisons,
     jobs,
     reports,
-    reviews,
     submissions,
     validators,
     workers,
@@ -48,9 +47,7 @@ STAGE_LEASE = {
     "reproduce": "lease_reproduce_s",
     "calibration": "lease_full_s",
 }
-# a winner whose patch touches native code goes to a person before promotion
 DEFAULT_START_MILLI_RPS = 500  # the tuned baseline's first search, before any score exists
-NATIVE_SUFFIXES = (".cu", ".cuh", ".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".pyx", ".so")
 
 
 def current_champion(conn: Connection, profile_id: str):
@@ -183,13 +180,13 @@ def release_abandoned(conn: Connection, ctx: AppContext, worker_id: str) -> int:
     holds: it restarted or lost the job. Each such job is released now as an infrastructure failure (requeued
     under the usual retry limit) instead of staying leased until its lease runs out, up to a day for a
     calibration, while the worker sits idle."""
-    held = conn.execute(
+    leased = conn.execute(
         select(jobs).where(jobs.c.status == "leased", jobs.c.lease_worker == worker_id).with_for_update()
     ).all()
-    for job in held:
+    for job in leased:
         profile = ctx.profile_by_hash(conn, job.rule_hash)
         _infra_failure(conn, ctx, job, profile, "abandoned: the worker asked for new work while holding it")
-    return len(held)
+    return len(leased)
 
 
 def lease_started_at(job, profile) -> datetime | None:
@@ -691,7 +688,16 @@ def requeue_evaluation(conn: Connection, ctx: AppContext, sub, reason: str) -> N
         .where(jobs.c.submission_id == sub.id, jobs.c.status.in_(["queued", "leased"]))
         .values(status="cancelled", updated_at=now())
     )
-    transition(conn, ctx, sub.id, "requeue", compared_champion_version=None, ready_since=None)
+    transition(
+        conn,
+        ctx,
+        sub.id,
+        "requeue",
+        compared_champion_version=None,
+        ready_since=None,
+        outcome_code=None,
+        outcome_summary=None,
+    )
     conn.execute(
         jobs.insert().values(
             id=new_id("job"),
@@ -712,18 +718,6 @@ def requeue_evaluation(conn: Connection, ctx: AppContext, sub, reason: str) -> N
         {"reason": reason, "priority": "kept"},
         public=True,
     )
-
-
-def automatic_flags(conn: Connection, sub, result: dict) -> list[str]:
-    """Which published criteria to surface for the reviewer; every winner is reviewed regardless."""
-    flags = list(result.get("review_flags") or [])
-    art = conn.execute(select(artifacts).where(artifacts.c.sha256 == sub.artifact_sha256)).first()
-    if art is not None:
-        if any(str(p).lower().endswith(NATIVE_SUFFIXES) for p in (art.changed_paths or [])):
-            flags.append("native_code")
-        if (art.manifest or {}).get("third_party"):
-            flags.append("third_party_components")
-    return sorted(set(flags))
 
 
 def _record_readings(conn: Connection, job, readings: list[dict], cmp_id: str | None, profile) -> None:
@@ -765,11 +759,9 @@ def _record_readings(conn: Connection, job, readings: list[dict], cmp_id: str | 
         )
 
 
-def _win(
-    conn: Connection, ctx: AppContext, sub, profile, champ, gain_ppm: int, result: dict, via: str
-) -> None:
-    """A challenger cleared the rule: it is held for review before promotion."""
-    flags = automatic_flags(conn, sub, result)
+def _win(conn: Connection, ctx: AppContext, sub, profile, champ, gain_ppm: int, via: str) -> None:
+    """A challenger cleared the rule and passed every check: it is ready for promotion, which follows
+    automatically in admission order (settlement.py)."""
     common = dict(
         bound_gain_ppm=gain_ppm,
         compared_champion_version=champ.version,
@@ -789,60 +781,142 @@ def _win(
             )
         )
         return
-    # Every winner is held for review before promotion; the automatic flags only mark which published
-    # criteria to look at first. The provisional gain is not published while it waits.
+    _ready(conn, ctx, sub.id, "eval_win" if via == "evaluation" else "reproduce_pass", **common)
+
+
+def _ready(conn: Connection, ctx: AppContext, sub_id: str, event: str, **values: Any) -> None:
+    """Ready for promotion: settlement promotes it on a later tick once every earlier admission has settled and
+    its hotkey is registered."""
+    transition(conn, ctx, sub_id, event, ready_since=now(), outcome_code=None, outcome_summary=None, **values)
+    audit.append(
+        conn,
+        "controller",
+        "cleared_for_promotion",
+        "submission",
+        sub_id,
+        {"gain_ppm": values.get("bound_gain_ppm")},
+        public=True,
+    )
+
+
+# Outcomes of a check the challenger failed. Such a result is not promoted whatever its score: a winner clears
+# the rule and passes every check.
+CHECK_FAILURES = frozenset({"quality_failed", "winner_check_failed"})
+
+
+def _loss_code(result: dict) -> str:
+    failed = result.get("failed_gates") or []
+    if "offline_quality" in failed:
+        return "quality_failed"
+    if (result.get("decision") or {}).get("outcome") == "win":
+        return "winner_check_failed"
+    return "margin_not_cleared"
+
+
+def _settle(conn: Connection, ctx: AppContext, sub, result: dict, gain: int | None, **measured: Any) -> None:
+    """With a settle window, every finished evaluation, winner or not, settles first. finish_settled makes it
+    final when the window ends, from the score stored then. Its gain and outcome stay unpublished meanwhile."""
+    winner = bool(result.get("winner"))
     transition(
         conn,
         ctx,
         sub.id,
-        "eval_win_flagged" if via == "evaluation" else "reproduce_pass_flagged",
-        **common,
-    )
-    conn.execute(
-        reviews.insert().values(
-            id=new_id("rev"),
-            submission_id=sub.id,
-            reviewer="unassigned",
-            criteria=[{**c, "flagged": c["id"] in _criteria_for(flags)} for c in review_criteria()],
-            reasons=None,
-            due_at=now() + timedelta(seconds=profile.deadlines.review_s),
-        )
-    )
-    audit.append(
-        conn, "controller", "winner_under_review", "submission", sub.id, {"flags": flags}, public=True
+        "eval_settle",
+        bound_gain_ppm=gain,
+        outcome_code=None if winner else _loss_code(result),
+        outcome_summary=None if winner else (result.get("summary") or "did not clear the rule")[:500],
+        **measured,
     )
 
 
-def _criteria_for(flags: list[str]) -> set[str]:
-    by_flag = {
-        "native_code": "native_review",
-        "third_party_components": "license",
-        "security_scan": "security",
-    }
-    return {by_flag.get(f, f) for f in flags}
-
-
-def _lose_event(ctx: AppContext) -> str:
-    """A finished result that did not win is final at once, or held first when a hold is configured."""
-    return "eval_lose_hold" if ctx.settings.result_hold_s > 0 else "eval_lose"
-
-
-def release_held_results(ctx: AppContext) -> int:
-    """Make final every held result whose hold has passed, with the score and outcome it was held with."""
-    cutoff = now() - timedelta(seconds=ctx.settings.result_hold_s)
+def finish_settled(ctx: AppContext) -> int:
+    """Make final every settling result whose window has passed."""
+    cutoff = now() - timedelta(seconds=ctx.settings.settle_s)
     with tx(ctx.engine) as conn:
         due = (
             conn.execute(
-                select(submissions.c.id).where(
-                    submissions.c.state == S.RESULT_HELD.value, submissions.c.updated_at < cutoff
-                )
+                select(submissions.c.id)
+                .where(submissions.c.state == S.SETTLING.value, submissions.c.updated_at < cutoff)
+                .order_by(submissions.c.admission_block, submissions.c.admission_index)
             )
             .scalars()
             .all()
         )
         for sub_id in due:
-            transition(conn, ctx, sub_id, "result_release")
+            _finish_settling(conn, ctx, sub_id)
     return len(due)
+
+
+def _finish_settling(conn: Connection, ctx: AppContext, sub_id: str) -> None:
+    """Decide a settled result from the score stored now, read under the row lock. Only a winner, a result that
+    cleared the rule and passed every check, can be promoted: if its score still clears the replacement rule
+    against the current champion it is ready for promotion; otherwise it is final, not promoted. A result that
+    did not win is final with its own outcome."""
+    sub = lock_submission(conn, sub_id)
+    if sub.state != S.SETTLING.value:
+        return
+    profile = ctx.profile(conn, sub.profile_id)
+    champ = current_champion(conn, sub.profile_id)
+    delta = profile.replacement.delta_ppm
+    stored = sub.bound_gain_ppm
+    if sub.outcome_code is not None or stored is None or stored <= delta:
+        _settle_lose(conn, ctx, sub, stored, delta)
+        return
+    gain = stored
+    if sub.compared_champion_version != champ.version or sub.compared_rule_hash != profile.rule_hash():
+        # another champion was crowned while it settled: set the score against it, without measuring again
+        gains = (
+            promoted_gains_since(conn, sub.profile_id, sub.compared_champion_version, champ.version)
+            if sub.compared_champion_version is not None and sub.compared_rule_hash == profile.rule_hash()
+            else None
+        )
+        if gains is None:
+            requeue_evaluation(conn, ctx, sub, "the champion was rolled back or the rules changed meanwhile")
+            return
+        gain = gain_against_later_champion(stored, gains)
+        if gain <= delta:
+            _final(
+                conn,
+                ctx,
+                sub,
+                "champion_changed",
+                f"A new champion (version {champ.version}) was crowned first. Over it the gain is "
+                f"{gain / 1e4:.1f}%, which does not exceed the {delta / 1e4:.0f}% margin. Nothing was measured "
+                "again.",
+                bound_gain_ppm=gain,
+                compared_champion_version=champ.version,
+            )
+            return
+    _ready(
+        conn,
+        ctx,
+        sub.id,
+        "settle_win",
+        bound_gain_ppm=gain,
+        compared_champion_version=champ.version,
+        compared_rule_hash=profile.rule_hash(),
+    )
+
+
+def _settle_lose(conn: Connection, ctx: AppContext, sub, stored: int | None, delta: int) -> None:
+    """Final, not promoted. A result that did not win keeps its evaluation's outcome; a winner whose score no
+    longer clears the margin states the score it was decided on."""
+    if sub.outcome_code is not None:
+        _final(conn, ctx, sub, sub.outcome_code, sub.outcome_summary or "")
+        return
+    if stored is None or stored <= -1_000_000:
+        summary = "Not a winner: the reading stayed below the champion's score."
+    else:
+        summary = (
+            f"Not a winner: a gain of {stored / 1e4:.2f}% over the champion's score does not exceed the "
+            f"{delta / 1e4:.0f}% margin."
+        )
+    _final(conn, ctx, sub, "margin_not_cleared", summary)
+
+
+def _final(conn: Connection, ctx: AppContext, sub, code: str, summary: str, **values: Any) -> None:
+    _lose(conn, ctx, sub, "settle_lose", code, summary, **values)
+    audit.append(conn, "controller", "result_final", "submission", sub.id, {"outcome": code}, public=True)
 
 
 def _lose(conn: Connection, ctx: AppContext, sub, event: str, code: str, summary: str, **values) -> None:
@@ -930,30 +1004,31 @@ def _complete_evaluation(
         compared_champion_version=job.champion_version,
         compared_rule_hash=profile.rule_hash(),
     )
+    # with a settle window every finished evaluation settles first; only a winner that another evaluation group
+    # must reproduce goes straight on to its reproduction
+    settle = ctx.settings.settle_s > 0 and not (result.get("winner") and profile.deployment.reproduce_winners)
     audit.append(
         conn,
         worker_id,
         "evaluation_done",
         "submission",
         sub.id,
-        {"winner": bool(result.get("winner")), "gain_ppm": gain, "readings": len(readings)},
+        # with a settle window the result is published when it is final
+        {"readings": len(readings)}
+        if settle
+        else {"winner": bool(result.get("winner")), "gain_ppm": gain, "readings": len(readings)},
         public=True,
     )
+    if settle:
+        _settle(conn, ctx, sub, result, gain, **measured)
+        return
     if not result.get("winner"):
-        failed = result.get("failed_gates") or []
-        code = (
-            "quality_failed"
-            if "offline_quality" in failed
-            else "winner_check_failed"
-            if (result.get("decision") or {}).get("outcome") == "win"
-            else "margin_not_cleared"
-        )
         _lose(
             conn,
             ctx,
             sub,
-            _lose_event(ctx),
-            code,
+            "eval_lose",
+            _loss_code(result),
             result.get("summary") or "did not clear the rule",
             bound_gain_ppm=gain,
             **measured,
@@ -971,7 +1046,7 @@ def _complete_evaluation(
                 conn,
                 ctx,
                 sub,
-                _lose_event(ctx),
+                "eval_lose",
                 "champion_changed",
                 f"A new champion (version {champ.version}) was crowned first. Over it the gain is "
                 f"{gain / 1e4:.1f}%, which does not exceed the {profile.replacement.delta_ppm / 1e4:.0f}% margin.",
@@ -980,7 +1055,7 @@ def _complete_evaluation(
             )
             return
     conn.execute(update(submissions).where(submissions.c.id == sub.id).values(first_gain_ppm=first_gain))
-    _win(conn, ctx, sub, profile, champ, gain, result, "evaluation")
+    _win(conn, ctx, sub, profile, champ, gain, "evaluation")
 
 
 def _complete_reproduction(
@@ -1005,7 +1080,7 @@ def _complete_reproduction(
             return
         gain = gain_against_later_champion(gain, gains)
     if gain > profile.replacement.delta_ppm:
-        _win(conn, ctx, sub, profile, champ, min(gain, sub.bound_gain_ppm or gain), result, "reproduction")
+        _win(conn, ctx, sub, profile, champ, min(gain, sub.bound_gain_ppm or gain), "reproduction")
     else:
         _lose(
             conn,
@@ -1016,21 +1091,6 @@ def _complete_reproduction(
             f"A worker of the second evaluation group measured {gain / 1e4:.1f}% over the champion's score, which does not "
             f"exceed the {profile.replacement.delta_ppm / 1e4:.0f}% margin.",
         )
-
-
-def review_criteria() -> list[dict]:
-    return [
-        {"id": c, "title": t}
-        for c, t in [
-            ("license", "License compatibility and complete attribution"),
-            ("reproducible_build", "Build reproduces from the frozen artifact"),
-            ("adaptivity", "No forbidden benchmark-recognition adaptivity"),
-            ("security", "Security scans and fuzzing clean"),
-            ("native_review", "Independent review of native code"),
-            ("soak", "1-hour soak at 90% of measured capacity without errors above the gate"),
-            ("mechanism", "Declared memory mechanism confirmed in the code"),
-        ]
-    ]
 
 
 def _infra_failure(conn: Connection, ctx: AppContext, job, profile, reason: str) -> dict:

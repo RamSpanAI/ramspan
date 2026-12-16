@@ -15,11 +15,11 @@ def ctx(tmp_path):
     return make_ctx(tmp_path)
 
 
-def test_live_after_busy_skips_a_miner_still_in_review_and_shows_the_registration_rule(ctx):
-    # "busy" leaves miner-cyd's flagged winner waiting for a reviewer: an active submission
+def test_live_after_busy_skips_a_miner_still_in_the_queue_and_shows_the_registration_rule(ctx):
+    # "busy" can leave miner-cyd's challenger still in the queue: an active submission
     bring_workers_online(ctx)
-    held = submit_fixture(ctx, "miner-cyd", "native-paged-kv-kernel")
-    admit_submission(ctx, held["submission_id"], "miner-cyd")
+    earlier = submit_fixture(ctx, "miner-cyd", "native-paged-kv-kernel")
+    admit_submission(ctx, earlier["submission_id"], "miner-cyd")
 
     out = run(ctx, "live")
 

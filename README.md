@@ -1,9 +1,9 @@
 # RamSpan — More AI. Same GPU.
 
 RamSpan is a Bittensor subnet that pays for verified software improvements which
-let one fixed GPU serve more useful AI requests, by using its memory better. Miners submit reviewable
-code. The operator-run validator builds it in controlled environments and measures *qualified serving
-capacity* against the current champion's fixed score, once per submission, and every validator sets its
+let one fixed GPU serve more useful AI requests, by using its memory better. Miners submit small code
+changes. The operator-run validator builds each one in controlled environments and measures *qualified
+serving capacity* against the current champion's fixed score, once per submission, and every validator sets its
 weights from the operator's signed result. Each profile runs king of the hill: a challenger that
 proves a real improvement becomes King #1, and the five most recent kings share that profile's miner
 allocation: each king below King #1 earns 20%, and King #1 earns the rest, including the share of every

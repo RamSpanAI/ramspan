@@ -201,7 +201,7 @@ one skips the rest. Earlier profile versions keep the order and lengths above.
 
 ### 8. Promotion
 
-Promotions happen in
+A challenger that clears the rule and passes every check is promoted automatically. Promotions happen in
 admission order, not in finishing order. When a champion is crowned, its patches are published (any miner
 can fetch them with `ramspan-miner champion-code`) and **every worker measures the new champion's fixed
 score again**: a search, three 20-minute confirmation runs, the tighter-budget score, the short-request

@@ -93,8 +93,8 @@ submission that is still active holds its place until it finishes or its lease r
    uses the model's real answers, and a 1-hour soak test, each once. From Profile 1.4.0 the cheap checks
    come first (context bands, then memory evidence, then the questions), the runs are shorter (5, 10 and
    20 minutes) and the evaluation stops at the first check that fails.
-4. **Review, only if flagged** — native code, third-party components, a failed scan or a dispute send a
-   winner to people, who check it against published criteria. Otherwise promotion is automatic.
+4. **Promotion** — a challenger that clears the rule and passes every check is promoted automatically, in
+   admission order. The operator's signed result is the outcome, and every validator sets its weights from it.
 
 ## How you win
 

@@ -1,7 +1,7 @@
 """Seeded demo scenarios. Each one drives the real services and a real (simulated) worker.
 
 Nothing is written straight into a result table: a scenario only performs the same calls a miner,
-worker, reviewer or operator would make, so what you see on screen is produced by the protocol.
+worker or operator would make, so what you see on screen is produced by the protocol.
 """
 
 from __future__ import annotations
@@ -18,15 +18,14 @@ from ramspan_worker.runner import execute
 from sqlalchemy import select, update
 
 from ..store.db import now, tx
-from ..store.schema import artifacts, jobs, reviews, submissions
-from . import control, demo_artifacts, intake, queue, review, seed
+from ..store.schema import artifacts, jobs, submissions
+from . import control, demo_artifacts, intake, queue, seed
 from .context import AppContext, ServiceError, baseline_fixture, load_trusted_fixtures
-from .queue import review_criteria
 
 SCENARIOS = {
     "fresh": "Seeded state only: champion version 0, nothing submitted.",
-    "champion": "A challenger is measured and promoted to champion version 1. Nothing was flagged, so no review.",
-    "busy": "Several submissions: one promoted, one failing quality, one flagged winner waiting for a reviewer.",
+    "champion": "A challenger is measured and promoted automatically to champion version 1.",
+    "busy": "Several submissions: one promoted, one failing quality, one more challenger after them in the queue.",
     "worker_failure": "A lease expires twice, and the submission ends as an operator failure.",
     "stale_comparison": "Two winners: the first is promoted, the second is re-compared with the new champion by arithmetic.",
     "failed_quality": "A challenger that saves memory but loses accuracy is rejected.",
@@ -111,27 +110,9 @@ class Harness:
             key = conn.execute(select(artifacts.c.storage_key).where(artifacts.c.sha256 == sha)).scalar()
         return self.ctx.artifacts.get(key)
 
-    def approve(self, sub_id: str, reviewer: str = "reviewer-1") -> None:
-        hk, _ = self.hotkey(reviewer)
-        with tx(self.ctx.engine) as conn:
-            rid = conn.execute(
-                select(reviews.c.id).where(reviews.c.submission_id == sub_id, reviews.c.decision.is_(None))
-            ).scalar()
-        if rid:
-            review.decide_review(
-                self.ctx,
-                rid,
-                hk,
-                "approve",
-                "Demo review: published criteria all pass.",
-                {c["id"]: True for c in review_criteria()},
-                False,
-            )
-            control.tick(self.ctx)
-
     def has_active(self, miner: str) -> bool:
         """One active submission per hotkey: a scenario run after another must not submit for a miner
-        whose earlier submission is still in the queue or in review."""
+        whose earlier submission is still in the queue."""
         hk, _ = self.hotkey(miner)
         with tx(self.ctx.engine) as conn:
             return (
@@ -174,7 +155,7 @@ def run(ctx: AppContext, name: str) -> dict:
             ("miner-cyd", "native-paged-kv-kernel"),
             ("miner-dee", "evict-quarter"),
         ):
-            if h.has_active(miner):  # e.g. a flagged winner from "busy" still waiting for its reviewer
+            if h.has_active(miner):  # e.g. a challenger from "busy" still in the queue
                 skipped[miner] = "already has an active submission"
                 continue
             sub = h.submit(miner, fixture)
@@ -201,10 +182,10 @@ def run(ctx: AppContext, name: str) -> dict:
             h.mark(bad, name)
             h.admit(bad, "miner-bao")
             out["submissions"]["quality_failure"] = bad
-            flagged = h.submit("miner-cyd", "native-paged-kv-kernel")
-            h.mark(flagged, name)
-            h.admit(flagged, "miner-cyd")
-            out["submissions"]["flagged_for_review"] = flagged
+            later = h.submit("miner-cyd", "native-paged-kv-kernel")
+            h.mark(later, name)
+            h.admit(later, "miner-cyd")
+            out["submissions"]["later_challenger"] = later
         if name == "stale_comparison":
             second = h.submit("miner-bao", "kv8-conversation-retention")
             h.mark(second, name)
@@ -220,11 +201,9 @@ def run(ctx: AppContext, name: str) -> dict:
             out["note"] = (
                 f"{hk} is not registered, so the incumbent keeps the allocation until the grace ends."
             )
-        # a winner goes to a reviewer only when an automatic check flagged it; approve it and continue
+        # a winner is promoted automatically; keep working until nothing is left to run
         for _ in range(4):
-            if h.state(win) == "in_review":
-                h.approve(win)
-            if h.work(steps=20) == 0 and h.state(win) != "in_review":
+            if h.work(steps=20) == 0:
                 break
         for _ in range(3):
             control.tick(ctx)

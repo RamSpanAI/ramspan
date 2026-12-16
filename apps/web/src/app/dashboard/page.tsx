@@ -203,7 +203,7 @@ const TAB_INFO: Record<Tab, { label: string; blurb: string }> = {
   evaluating: {
     label: "Evaluating",
     blurb:
-      "Quality on this week's questions, then capacity readings against the champion's fixed score. A winner is finalized before it is promoted.",
+      "Capacity readings against the champion's fixed score, then quality on this week's questions and the winner checks. A challenger that clears the rule and passes every check is promoted automatically.",
   },
   kings: {
     label: "Kings",
