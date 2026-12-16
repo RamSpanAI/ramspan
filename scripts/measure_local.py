@@ -34,7 +34,6 @@ API_READS = [
     "/v1/profile",
     "/v1/queue",
     "/v1/audit",
-    "/v1/appeals",
     "/v1/demo/fixtures",
     "/v1/demo/scenarios",
 ]

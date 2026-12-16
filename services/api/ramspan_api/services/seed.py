@@ -60,11 +60,6 @@ DEMO_IDENTITIES = [
         "Weight validator (demo, sets weights from the operator's signed results)",
         ("validator",),
     ),
-    DemoIdentity("reviewer-1", "//RamSpanDemoReviewerOne", "Reviewer One (demo)", ("reviewer",)),
-    DemoIdentity(
-        "reviewer-2", "//RamSpanDemoReviewerTwo", "Independent reviewer (demo)", ("reviewer", "appeal_panel")
-    ),
-    DemoIdentity("panel-1", "//RamSpanDemoAppealPanel", "Appeal panel member (demo)", ("appeal_panel",)),
     DemoIdentity("operator", "//RamSpanDemoOperator", "Operator (demo)", ("operator",)),
 ]
 

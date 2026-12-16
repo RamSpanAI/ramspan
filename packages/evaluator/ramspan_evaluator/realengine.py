@@ -365,7 +365,6 @@ class RealStack:
     artifact_sha256: str | None = None
     image: str | None = None
     screen_failure: str | None = None  # set by the provider when the stack fails to build or start
-    review_flag: str | None = None
     length_ratio_bp: int = 10_000  # output length is fixed by the workload, so the ratio is 1
     simulated: bool = False
     kv_tokens: int | None = None  # the full-budget cache size the engine reported, for the accounting probe

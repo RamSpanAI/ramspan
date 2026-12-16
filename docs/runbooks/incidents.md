@@ -6,7 +6,7 @@
 |---|---|---|
 | critical | A champion promoted without evidence; artifact leak; admissions out of order | Pause intake, stop the controller, open a public incident |
 | major | Workers unavailable; queue stalled | Pause intake, open an incident |
-| minor | One worker down; a review overdue | Record it; watch the queue |
+| minor | One worker down; a queue that moves slowly | Record it; watch the queue |
 | info | Planned maintenance; a known limitation | Publish it so nobody is surprised |
 
 ## Sequence
@@ -29,5 +29,5 @@
   reader is behind. Do not hand-admit anything; fix the reader.
 - **Question bank leaked or missing:** a week's bank reached someone outside the operator's evaluation workers,
   or no bank was issued. Pause admissions, rotate `RAMSPAN_BANK_SECRET` for future weeks, and publish the incident.
-- **Disagreeing readings** (only where a profile turns reproduction on): promotion is held. Do not pick a
-  side; schedule a third measurement and record the dispute.
+- **Disagreeing readings** (only where a profile turns reproduction on): the reproduction decides. A winner
+  whose reading is not reproduced ends unpromoted, and both readings are published.

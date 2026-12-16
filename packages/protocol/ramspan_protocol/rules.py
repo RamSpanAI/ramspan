@@ -205,6 +205,7 @@ class Deadlines(Frozen):
     max_lease_retries: int = 1
     quorum_wait_s: int = 7 * 24 * 3600
     max_quorum_reschedules: int = 1
+    # the next two stay in the published body, and so in its hash, of every profile version; nothing reads them
     review_s: int = 14 * 24 * 3600
     review_extension_s: int = 14 * 24 * 3600
     registration_grace_s: int = 14 * 24 * 3600

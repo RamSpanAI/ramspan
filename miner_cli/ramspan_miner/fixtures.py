@@ -64,8 +64,7 @@ FIXTURES = [
         "lineage": "native-paged-kv",
         "mechanism": "allocation",
         "title": "Native paged-KV packing kernel",
-        "method": "A CUDA kernel packs KV blocks tightly so more tokens fit in the same budget. Native code, "
-        "so a winner goes to a person before promotion.",
+        "method": "A CUDA kernel packs KV blocks tightly so more tokens fit in the same budget.",
         "patch": (
             "diff --git a/vllm/v1/attention/ops/ramspan_paged_kv.cu b/vllm/v1/attention/ops/ramspan_paged_kv.cu\n"
             "--- a/vllm/v1/attention/ops/ramspan_paged_kv.cu\n+++ b/vllm/v1/attention/ops/ramspan_paged_kv.cu\n"

@@ -25,17 +25,15 @@ class S(StrEnum):
     # only when the profile sets reproduce_winners: another evaluation group repeats a winning reading
     REPRODUCE_QUEUED = "reproduce_queued"
     REPRODUCING = "reproducing"
-    IN_REVIEW = "in_review"  # a winner held for review before promotion
-    # a finished result that did not win, held for a few minutes before it is final (only when a hold is
-    # configured; otherwise it is final at once)
-    RESULT_HELD = "result_held"
-    READY_FOR_PROMOTION = "ready_for_promotion"  # technically approved; waiting registration and order
+    # a finished evaluation, winner or not, in a short settle window before it is final (only when a window is
+    # configured; otherwise it is final at once). Shown publicly as still evaluating.
+    SETTLING = "settling"
+    READY_FOR_PROMOTION = "ready_for_promotion"  # cleared every check; waiting registration and order
     # terminal
     PROMOTED = "promoted"
     NOT_PROMOTED = "not_promoted"  # evaluated but did not clear the rule
     REJECTED_PREFLIGHT = "rejected_preflight"
     REJECTED_SCREEN = "rejected_screen"
-    REVIEW_REJECTED = "review_rejected"
     EXPIRED_UNREGISTERED = "expired_unregistered"
     OPERATOR_FAILED = "operator_failed"  # repeated infrastructure or quorum failure
     WITHDRAWN = "withdrawn"
@@ -47,7 +45,6 @@ TERMINAL = frozenset(
         S.NOT_PROMOTED,
         S.REJECTED_PREFLIGHT,
         S.REJECTED_SCREEN,
-        S.REVIEW_REJECTED,
         S.EXPIRED_UNREGISTERED,
         S.OPERATOR_FAILED,
         S.WITHDRAWN,
@@ -63,14 +60,13 @@ ACTIVE = frozenset(
         S.EVALUATING,
         S.REPRODUCE_QUEUED,
         S.REPRODUCING,
-        S.IN_REVIEW,
-        S.RESULT_HELD,
+        S.SETTLING,
         S.READY_FOR_PROMOTION,
     }
 )
 
 # measured and waiting on promotion: these are re-compared when the champion changes
-AWAITING_PROMOTION = frozenset({S.REPRODUCE_QUEUED, S.REPRODUCING, S.IN_REVIEW, S.READY_FOR_PROMOTION})
+AWAITING_PROMOTION = frozenset({S.REPRODUCE_QUEUED, S.REPRODUCING, S.READY_FOR_PROMOTION})
 
 # event name -> {from_state: to_state}
 TRANSITIONS: dict[str, dict[S, S]] = {
@@ -83,20 +79,16 @@ TRANSITIONS: dict[str, dict[S, S]] = {
     "screen_decisive_fail": {S.SCREENING: S.REJECTED_SCREEN},
     "eval_start": {S.EVAL_QUEUED: S.EVALUATING},
     "eval_lose": {S.EVALUATING: S.NOT_PROMOTED},
-    "eval_lose_hold": {S.EVALUATING: S.RESULT_HELD},
-    "result_release": {S.RESULT_HELD: S.NOT_PROMOTED},
-    # a held result that goes to review becomes a held winner, reviewed like any other
-    "result_to_review": {S.RESULT_HELD: S.IN_REVIEW},
     "eval_win": {S.EVALUATING: S.READY_FOR_PROMOTION},
-    "eval_win_flagged": {S.EVALUATING: S.IN_REVIEW},
+    # with a settle window: every finished evaluation settles first, then the controller makes it final from
+    # the score stored when the window ends
+    "eval_settle": {S.EVALUATING: S.SETTLING},
+    "settle_win": {S.SETTLING: S.READY_FOR_PROMOTION},
+    "settle_lose": {S.SETTLING: S.NOT_PROMOTED},
     "eval_win_reproduce": {S.EVALUATING: S.REPRODUCE_QUEUED},
     "reproduce_start": {S.REPRODUCE_QUEUED: S.REPRODUCING},
     "reproduce_fail": {S.REPRODUCING: S.NOT_PROMOTED},
     "reproduce_pass": {S.REPRODUCING: S.READY_FOR_PROMOTION},
-    "reproduce_pass_flagged": {S.REPRODUCING: S.IN_REVIEW},
-    "review_approve": {S.IN_REVIEW: S.READY_FOR_PROMOTION},
-    "review_reject": {S.IN_REVIEW: S.REVIEW_REJECTED},
-    "appeal_upheld": {S.REVIEW_REJECTED: S.IN_REVIEW},
     "promote": {S.READY_FOR_PROMOTION: S.PROMOTED},
     "registration_expired": {S.READY_FOR_PROMOTION: S.EXPIRED_UNREGISTERED},
     # lease expiry keeps admission priority: back to the queue of the same stage
@@ -113,7 +105,7 @@ TRANSITIONS: dict[str, dict[S, S]] = {
         S.EVAL_QUEUED: S.EVAL_QUEUED,
         S.EVALUATING: S.EVAL_QUEUED,
         **{s: S.EVAL_QUEUED for s in AWAITING_PROMOTION},
-        S.RESULT_HELD: S.EVAL_QUEUED,
+        S.SETTLING: S.EVAL_QUEUED,
     },
     "operator_failure": {s: S.OPERATOR_FAILED for s in ACTIVE},
     "withdraw": {
@@ -131,7 +123,7 @@ class TransitionError(ValueError):
 
 def next_state(current: S | str, event: str) -> S:
     cur = S(current)
-    if cur in TERMINAL and event != "appeal_upheld":
+    if cur in TERMINAL:
         raise TransitionError(f"{cur} is terminal")
     table = TRANSITIONS.get(event)
     if table is None:

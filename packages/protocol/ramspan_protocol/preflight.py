@@ -209,6 +209,6 @@ def run_preflight(
         res.fail(
             "cosmetic_duplicate",
             "this patch matches an earlier submission after whitespace normalization; "
-            "you may appeal with an explanation",
+            "only a changed patch is evaluated",
         )
     return res

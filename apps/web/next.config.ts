@@ -13,7 +13,6 @@ const config: NextConfig = {
       { source: "/submit", destination: "/docs#miners", permanent: false },
       { source: "/submissions", destination: "/dashboard", permanent: false },
       { source: "/validator", destination: "/docs#validators", permanent: false },
-      { source: "/review", destination: "/dashboard", permanent: false },
       { source: "/operator", destination: "/status", permanent: false },
       { source: "/docs/whitepaper", destination: "/whitepaper/RamSpan_Whitepaper_v0.4.pdf", permanent: false },
       // links to the earlier file names open the current paper

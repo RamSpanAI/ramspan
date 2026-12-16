@@ -858,7 +858,6 @@ def evaluate(
         "stage": "full",
         "simulated": _sim(params),
         "seed_manifest": {**seed_manifest(seed, list(items), None, True), "bank_id": bank.bank_id},
-        "review_flags": [params.review_flag] if params.review_flag else [],
     }
     # the bank's traffic scripts, varied by each reading's own drand round
     reading_seeds = [

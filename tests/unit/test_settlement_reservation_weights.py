@@ -100,7 +100,7 @@ def test_booked_work_never_exceeds_the_two_week_queue(profile):
 
 def test_envelope_releases_as_outcomes_are_known(profile):
     env = profile.envelope
-    seq = [S.ADMITTED, S.EVAL_QUEUED, S.IN_REVIEW, S.READY_FOR_PROMOTION, S.PROMOTED]
+    seq = [S.ADMITTED, S.EVAL_QUEUED, S.SETTLING, S.READY_FOR_PROMOTION, S.PROMOTED]
     values = [remaining_envelope(s, env) for s in seq]
     assert values == [241, 224, 0, 0, 0]
 

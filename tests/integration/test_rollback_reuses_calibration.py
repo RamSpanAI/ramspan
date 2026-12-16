@@ -12,18 +12,15 @@ import pytest
 from ramspan_api.services import queue, settlement
 from ramspan_api.services.context import ServiceError
 from ramspan_api.services.queue import current_champion
-from ramspan_api.store.db import now, tx
-from ramspan_api.store.schema import champions, jobs, submissions, workers
+from ramspan_api.store.db import tx
+from ramspan_api.store.schema import champions, jobs, workers
 from sqlalchemy import select, update
 
 from .helpers import (
-    ATTEMPTS,
-    admit_submission,
     bring_workers_online,
-    drain,
+    end_settle_window,
     make_ctx,
-    state,
-    submit_fixture,
+    settling_winner,
 )
 
 pytestmark = pytest.mark.db
@@ -35,33 +32,9 @@ def ctx(tmp_path):
 
 
 def _crown_a_winner(ctx) -> None:
-    """v0 is calibrated on w-op-1 on the way; a winner is approved in review and becomes v1."""
-    bring_workers_online(ctx, ("w-op-1",))
-    for variant in range(ATTEMPTS):
-        sub = submit_fixture(ctx, "miner-ada", "fragmentation-aware-allocator", variant=variant)
-        sid = sub["submission_id"]
-        admit_submission(ctx, sid, "miner-ada")
-        drain(ctx, workers=("w-op-1",))
-        if state(ctx, sid).state == "in_review":
-            break
-    else:
-        pytest.skip(f"no winner in {ATTEMPTS} attempts; the simulated measurement is noisy")
-    with tx(ctx.engine) as conn:
-        row = conn.execute(select(submissions).where(submissions.c.id == sid)).first()
-        p = ctx.profile(conn, row.profile_id)
-        champ = current_champion(conn, row.profile_id)
-        queue.transition(
-            conn,
-            ctx,
-            sid,
-            "review_approve",
-            ready_since=now(),
-            bound_gain_ppm=row.bound_gain_ppm,
-            compared_champion_version=champ.version,
-            compared_rule_hash=p.rule_hash(),
-        )
-        fresh = conn.execute(select(submissions).where(submissions.c.id == sid)).first()
-        assert settlement.promote(conn, ctx, p, fresh, champ.version)
+    """v0 is calibrated on w-op-1 on the way; a winner is promoted automatically and becomes v1."""
+    sid = settling_winner(ctx, "miner-ada", "fragmentation-aware-allocator")
+    assert end_settle_window(ctx, sid) == "promoted"
 
 
 def _v0_calibration(ctx) -> dict:

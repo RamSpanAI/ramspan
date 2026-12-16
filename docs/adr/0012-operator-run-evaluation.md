@@ -36,6 +36,6 @@ scoring jobs; where only the operator scores, it has nothing to gate.
 **Consequences.** Validators other than the operator need stake and a CPU machine, not an H100, and hold no
 question bank. They trust the operator's measurement rather than checking it; what they can check is that the
 result is the operator's, current, for this subnet, and consistent with the published king queue, champion
-history and audit chain. The operator's measurement is a single point of trust, which the published readings,
-the signed audit chain, the review triggers and the appeal process make visible but do not remove. The
+history and audit chain. The operator's measurement is a single point of trust, which the published readings
+and the signed audit chain make visible but do not remove. The
 profile's rule hash changes, so existing databases are reset.

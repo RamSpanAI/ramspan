@@ -2,9 +2,9 @@
 
 Promise: *promotion order is admission order*. A later admission can never be promoted while any
 earlier admission in the same profile is still active and retains priority, whatever stage it
-is in (screening, evaluation, reproduction, flagged review or awaiting registration). Priority is lost
+is in (screening, evaluation, reproduction, settling or awaiting registration). Priority is lost
 only at a terminal state; every stage runs on a lease that is retried once and then ends as an operator
-failure, so the barrier always releases.
+failure, and a settle window ends on its own, so the barrier always releases.
 
 Dispatch order (who starts work), completion order (who finishes first) and promotion order are
 different things; only the last carries the fairness promise.

@@ -9,6 +9,6 @@ server or a chain, and they must be readable by any miner or validator checking 
 `packages/evaluator` and `packages/chain` holding measurement and chain shapes, `services/*` holding the
 transactional application, `miner_cli` and `apps/web` holding the two user surfaces.
 
-**Consequences.** Rule changes are unit-tested in milliseconds and reviewed in one place. Services convert
+**Consequences.** Rule changes are unit-tested in milliseconds and live in one place. Services convert
 database rows into the protocol's dataclasses. The cost is some conversion code at the boundary, which is
 the point: the rules cannot quietly depend on storage details.

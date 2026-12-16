@@ -91,7 +91,6 @@ test("the dashboard shows the order of work; retired pages land where their cont
     ["/submit", /\/docs#miners/],
     ["/submissions", /\/dashboard/],
     ["/validator", /\/docs#validators/],
-    ["/review", /\/dashboard/],
     ["/operator", /\/status/],
   ];
   for (const [from, to] of moved) {

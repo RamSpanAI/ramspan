@@ -42,7 +42,6 @@ TERMINAL_STATES = (
     "not_promoted",
     "rejected_preflight",
     "rejected_screen",
-    "review_rejected",
     "expired_unregistered",
     "operator_failed",
     "withdrawn",
@@ -85,7 +84,7 @@ role_grants = Table(
     Column("independent_group", String(80)),
     ts("created_at", False, True),
     PrimaryKeyConstraint("hotkey", "role"),
-    CheckConstraint("role IN ('miner','validator','reviewer','operator','appeal_panel')", name="role"),
+    CheckConstraint("role IN ('miner','validator','operator')", name="role"),
 )
 
 auth_challenges = Table(
@@ -270,50 +269,6 @@ reports = Table(
     Column("signer", String(80), nullable=False),
     Column("simulated", Boolean, nullable=False),
     ts("created_at", False, True),
-)
-
-reviews = Table(
-    "reviews",
-    metadata,
-    Column("id", String(40), primary_key=True),
-    Column("submission_id", String(40), ForeignKey("submissions.id"), nullable=False),
-    Column("reviewer", String(48), nullable=False),
-    Column("decision", String(12)),
-    Column("criteria", JSONB, nullable=False),
-    Column("reasons", Text),
-    Column("conflict_declared", Boolean, nullable=False, server_default=text("false")),
-    ts("opened_at", False, True),
-    ts("due_at", False),
-    ts("decided_at"),
-    Column("extended", Boolean, nullable=False, server_default=text("false")),
-    CheckConstraint("decision IS NULL OR decision IN ('approve','reject')", name="decision"),
-)
-
-appeals = Table(
-    "appeals",
-    metadata,
-    Column("id", String(40), primary_key=True),
-    Column("submission_id", String(40), ForeignKey("submissions.id"), nullable=False),
-    Column("kind", String(20), nullable=False),
-    Column("appellant", String(48), nullable=False),
-    Column("grounds", Text, nullable=False),
-    Column("disputed_decider", String(48)),
-    Column("status", String(12), nullable=False, server_default=text("'open'")),
-    Column("decided_by", String(48)),
-    Column("decision_reason", Text),
-    ts("opened_at", False, True),
-    ts("due_at", False),
-    ts("decided_at"),
-    CheckConstraint("kind IN ('review','cosmetic_copy','screen')", name="kind"),
-    CheckConstraint("status IN ('open','upheld','dismissed')", name="status"),
-    CheckConstraint("decided_by IS NULL OR decided_by <> disputed_decider", name="independent_decider"),
-)
-Index(
-    "uq_one_open_appeal",
-    appeals.c.submission_id,
-    appeals.c.kind,
-    unique=True,
-    postgresql_where=text("status = 'open'"),
 )
 
 champions = Table(

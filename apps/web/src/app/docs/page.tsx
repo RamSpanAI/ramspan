@@ -64,7 +64,7 @@ const WORKFLOW: { name: string; cost: string; what: string; why: string }[] = [
   {
     name: "Promotion",
     cost: "no GPU",
-    what: "In admission order. The champion's code is published. It keeps the score it won with: nothing is measured again.",
+    what: "Automatic, in admission order: a challenger that clears the rule and passes every check is promoted. The champion's code is published. It keeps the score it won with: nothing is measured again.",
     why: "The next challenger is judged at once, against a published number.",
   },
 ];
@@ -120,11 +120,6 @@ const FAILURES: [string, string, string][] = [
     "not_reproduced",
     "Reproduction was on, and a worker of a second evaluation group repeated the reading without clearing the margin.",
     "Both readings are published on the submission page.",
-  ],
-  [
-    "review_rejected",
-    "A person reviewed your winner and a published criterion failed.",
-    "The decision cites the criterion. You may appeal within 7 days.",
   ],
   [
     "rolled_back",
@@ -434,13 +429,6 @@ curl https://<operator host>:8788/v1/weights/signer`}
                 One capacity search: the highest rate on a fixed grid at which
                 the challenger still meets every limit. A close first reading
                 gets a second.
-              </Td>
-            </tr>
-            <tr>
-              <Td>Flagged</Td>
-              <Td>
-                An automatic check, such as native code or third-party
-                components, that sends a winner to a person before promotion.
               </Td>
             </tr>
             <tr>

@@ -20,7 +20,6 @@ from sqlalchemy import and_, case, false, func, or_, select
 from ..config import ROOT
 from ..store.db import now, tx
 from ..store.schema import (
-    appeals,
     artifacts,
     chain_observations,
     champions,
@@ -28,7 +27,6 @@ from ..store.schema import (
     incidents,
     jobs,
     reports,
-    reviews,
     submissions,
     validators,
     weight_plans,
@@ -99,24 +97,20 @@ STAGE_LABEL = {
     "evaluating": "Evaluation running",
     "reproduce_queued": "Won, waiting for a second evaluation group to reproduce it",
     "reproducing": "Reproduction by a second evaluation group running",
-    "in_review": "Finalizing",
-    "result_held": "Finalizing",
-    "ready_for_promotion": "Cleared, waiting in admission order",
+    "settling": "Evaluating",
+    "ready_for_promotion": "Cleared, promoted automatically in admission order",
     "promoted": "Champion",
     "not_promoted": "Did not replace the champion",
     "rejected_preflight": "Rejected by free checks",
     "rejected_screen": "Rejected in screening",
-    "review_rejected": "Rejected in review",
     "expired_unregistered": "Expired: hotkey not registered in time",
     "operator_failed": "Stopped by an operator-side failure",
     "withdrawn": "Withdrawn by the miner",
 }
 
 
-# A held result is not public yet: no gain, outcome, readings or report body while it waits. A
-# winner's provisional gain stays unpublished if its review rejects it.
-GAIN_HELD_STATES = {"in_review", "result_held", "review_rejected"}
-HELD_STATES = {"in_review", "result_held"}
+# A settling result is not public yet: no gain, outcome, readings or report body until it is final.
+UNPUBLISHED_STATES = frozenset({S.SETTLING.value})
 
 
 def encode_cursor(values: list[Any]) -> str:
@@ -547,8 +541,8 @@ def queue_page(ctx: AppContext, kind: str = "admitted", cursor: str | None = Non
                         "worker": job.lease_worker,
                         "progress_label": progress_label(job.progress),
                     },
-                    "first_gain_ppm": None if r.state in GAIN_HELD_STATES else r.first_gain_ppm,
-                    "bound_gain_ppm": None if r.state in GAIN_HELD_STATES else r.bound_gain_ppm,
+                    "first_gain_ppm": None if r.state in UNPUBLISHED_STATES else r.first_gain_ppm,
+                    "bound_gain_ppm": None if r.state in UNPUBLISHED_STATES else r.bound_gain_ppm,
                     "outcome": None
                     if r.state not in {s.value for s in TERMINAL}
                     else {"code": r.outcome_code, "summary": r.outcome_summary},
@@ -582,7 +576,7 @@ def submission_view(ctx: AppContext, sub_id: str, viewer: str | None, roles: set
         if r is None:
             return {}
         is_author = viewer == r.hotkey
-        privileged = is_author or bool({"operator", "reviewer"} & roles)
+        privileged = is_author or "operator" in roles
         art = conn.execute(select(artifacts).where(artifacts.c.sha256 == r.artifact_sha256)).first()
         js = conn.execute(
             select(jobs).where(jobs.c.submission_id == sub_id).order_by(jobs.c.created_at)
@@ -592,8 +586,6 @@ def submission_view(ctx: AppContext, sub_id: str, viewer: str | None, roles: set
             .where(comparisons.c.submission_id == sub_id)
             .order_by(comparisons.c.created_at)
         ).all()
-        revs = conn.execute(select(reviews).where(reviews.c.submission_id == sub_id)).all()
-        aps = conn.execute(select(appeals).where(appeals.c.submission_id == sub_id)).all()
         reps = conn.execute(select(reports).where(reports.c.submission_id == sub_id)).all()
         profile = ctx.profile_by_hash(conn, r.rule_hash)
         champ = current_champion(conn, r.profile_id)
@@ -657,10 +649,10 @@ def submission_view(ctx: AppContext, sub_id: str, viewer: str | None, roles: set
             "admitted_at": r.admitted_at,
             "compared_champion_version": r.compared_champion_version,
             "current_champion_version": champ.version,
-            "first_gain_ppm": None if r.state in GAIN_HELD_STATES else r.first_gain_ppm,
-            "bound_gain_ppm": None if r.state in GAIN_HELD_STATES else r.bound_gain_ppm,
+            "first_gain_ppm": None if r.state in UNPUBLISHED_STATES else r.first_gain_ppm,
+            "bound_gain_ppm": None if r.state in UNPUBLISHED_STATES else r.bound_gain_ppm,
             "gain_below_ppm": None
-            if r.state in GAIN_HELD_STATES
+            if r.state in UNPUBLISHED_STATES
             else next((b[1] for b in bounds.values() if b), None),
             "margin_ppm": profile.replacement.delta_ppm,
             "grid_step_ppm": profile.replacement.grid_step_ppm,
@@ -669,7 +661,7 @@ def submission_view(ctx: AppContext, sub_id: str, viewer: str | None, roles: set
             "paired_schedules": profile.reading.schedules if paired else None,
             # each schedule of the paired reading: held or not, the champion's and the challenger's share
             "paired_detail": None
-            if r.state in GAIN_HELD_STATES
+            if r.state in UNPUBLISHED_STATES
             else next(
                 (
                     pr
@@ -728,40 +720,16 @@ def submission_view(ctx: AppContext, sub_id: str, viewer: str | None, roles: set
                     "beacon_round": c.beacon_round,
                     "beacon_simulated": c.beacon_simulated,
                     "void_reason": c.void_reason,
-                    "challenger_milli_rps": None if r.state in GAIN_HELD_STATES else c.challenger_milli_rps,
+                    "challenger_milli_rps": None if r.state in UNPUBLISHED_STATES else c.challenger_milli_rps,
                     "below_milli_rps": None
-                    if r.state in GAIN_HELD_STATES or not bounds.get(c.id)
+                    if r.state in UNPUBLISHED_STATES or not bounds.get(c.id)
                     else bounds[c.id][0],
                     "below_gain_ppm": None
-                    if r.state in GAIN_HELD_STATES or not bounds.get(c.id)
+                    if r.state in UNPUBLISHED_STATES or not bounds.get(c.id)
                     else bounds[c.id][1],
                     "champion_milli_rps": c.champion_milli_rps,
                 }
                 for c in cmps
-            ],
-            "reviews": [
-                {
-                    "id": v.id,
-                    "reviewer": mask_hotkey(v.reviewer),
-                    "decision": v.decision,
-                    "criteria": v.criteria,
-                    "reasons": v.reasons,
-                    "due_at": v.due_at,
-                    "decided_at": v.decided_at,
-                }
-                for v in revs
-            ],
-            "appeals": [
-                {
-                    "id": a.id,
-                    "status": a.status,
-                    "kind": a.kind,
-                    "grounds": a.grounds,
-                    "decided_by": mask_hotkey(a.decided_by),
-                    "decision_reason": a.decision_reason,
-                    "due_at": a.due_at,
-                }
-                for a in aps
             ],
             "reports": [
                 {
@@ -770,7 +738,7 @@ def submission_view(ctx: AppContext, sub_id: str, viewer: str | None, roles: set
                     "hash": p.hash,
                     "simulated": p.simulated,
                     "body": None
-                    if (p.kind != "screen" and r.state in GAIN_HELD_STATES)
+                    if (p.kind != "screen" and r.state in UNPUBLISHED_STATES)
                     else p.public_body
                     if (privileged or p.kind != "screen")
                     else None,
@@ -806,8 +774,8 @@ def my_submissions(ctx: AppContext, hotkey: str) -> dict:
                     "admission_key": [r.admission_block, r.admission_index] if r.admission_block else None,
                     "outcome": shown[r.id]["outcome"],
                     "support_ref": r.support_ref,
-                    "first_gain_ppm": None if r.state in GAIN_HELD_STATES else r.first_gain_ppm,
-                    "bound_gain_ppm": None if r.state in GAIN_HELD_STATES else r.bound_gain_ppm,
+                    "first_gain_ppm": None if r.state in UNPUBLISHED_STATES else r.first_gain_ppm,
+                    "bound_gain_ppm": None if r.state in UNPUBLISHED_STATES else r.bound_gain_ppm,
                 }
                 for r in rows
             ],
@@ -1005,7 +973,6 @@ DASHBOARD_GROUPS: dict[str, frozenset[str]] = {
             S.NOT_PROMOTED.value,
             S.REJECTED_PREFLIGHT.value,
             S.REJECTED_SCREEN.value,
-            S.REVIEW_REJECTED.value,
             S.EXPIRED_UNREGISTERED.value,
         }
     ),
@@ -1138,12 +1105,13 @@ def workflow(profile) -> list[dict]:
             "key": "promotion",
             "name": "Promotion",
             "what": (
-                "The new champion's code is published and the weight plan is written. It keeps the score "
-                "it won with and the baselines its evaluation measured: nothing is measured again."
+                "A challenger that clears the rule and passes every check is promoted automatically. The new "
+                "champion's code is published and the weight plan is written. It keeps the score it won with "
+                "and the baselines its evaluation measured: nothing is measured again."
             ),
-            "when": "In admission order",
+            "when": "Automatically, in admission order",
             "gpu_centi": 0,
-            "states": ["in_review", "result_held", "ready_for_promotion", "promoted"],
+            "states": ["settling", "ready_for_promotion", "promoted"],
         },
     ]
 
@@ -1308,7 +1276,7 @@ def shown_state(r, rolled: dict[str, int]) -> dict:
         "state": r.state,
         "state_label": STAGE_LABEL.get(r.state, r.state),
         "outcome": {"code": None, "summary": None}
-        if r.state in HELD_STATES
+        if r.state in UNPUBLISHED_STATES
         else {"code": r.outcome_code, "summary": r.outcome_summary},
     }
 
@@ -1318,9 +1286,9 @@ def shown_state(r, rolled: dict[str, int]) -> dict:
 # The dashboard carries only the latest submissions and the leading miners. These lists cover every one of
 # them, a page at a time, searched, filtered and sorted in the database.
 
-# What each filter covers, by the state a row shows. In review and held results both show "Finalizing", so
-# they always share a filter. A rolled-back champion is a promoted row shown as rolled back: it is filtered by
-# id, out of "king" and into "closed".
+# What each filter covers, by the state a row shows. A settling result shows "Evaluating", so it shares that
+# filter. A rolled-back champion is a promoted row shown as rolled back: it is filtered by id, out of "king" and
+# into "closed".
 LIST_STATUSES: dict[str, frozenset[str]] = {
     "queued": DASHBOARD_GROUPS["waiting"] | {S.ADMITTED.value},
     "screening": frozenset({S.SCREENING.value}),
@@ -1330,8 +1298,7 @@ LIST_STATUSES: dict[str, frozenset[str]] = {
             S.EVALUATING.value,
             S.REPRODUCE_QUEUED.value,
             S.REPRODUCING.value,
-            S.IN_REVIEW.value,
-            S.RESULT_HELD.value,
+            S.SETTLING.value,
             S.READY_FOR_PROMOTION.value,
         }
     ),
@@ -1345,7 +1312,7 @@ SEARCH_MAX = 120
 
 # a gain that is not public yet sorts as no gain, so a row's place never hints at it
 _PUBLIC_GAIN = case(
-    (submissions.c.state.in_(sorted(GAIN_HELD_STATES)), None),
+    (submissions.c.state.in_(sorted(UNPUBLISHED_STATES)), None),
     else_=func.coalesce(submissions.c.bound_gain_ppm, submissions.c.first_gain_ppm),
 )
 _LIST_ORDER = {
@@ -1563,11 +1530,11 @@ def _list_items(ctx: AppContext, conn, profile, rows, uids, below, rolled, at) -
                     if job.status == "leased"
                     else None,
                 },
-                "first_gain_ppm": None if r.state in GAIN_HELD_STATES else r.first_gain_ppm,
-                "bound_gain_ppm": None if r.state in GAIN_HELD_STATES else r.bound_gain_ppm,
-                "gain_below_ppm": None if r.state in GAIN_HELD_STATES else below.get(r.id),
+                "first_gain_ppm": None if r.state in UNPUBLISHED_STATES else r.first_gain_ppm,
+                "bound_gain_ppm": None if r.state in UNPUBLISHED_STATES else r.bound_gain_ppm,
+                "gain_below_ppm": None if r.state in UNPUBLISHED_STATES else below.get(r.id),
                 # reading rule 2.0: schedules held, and how far the lost one fell short
-                "paired": None if r.state in GAIN_HELD_STATES else paired.get(r.id),
+                "paired": None if r.state in UNPUBLISHED_STATES else paired.get(r.id),
                 "run_time": run_summary(runs.get(r.id, [])),
                 "outcome": shown["outcome"] if shown["outcome"]["code"] else None,
                 "created_at": r.created_at,
@@ -1604,7 +1571,7 @@ def _miner_records(conn, profile, uids, below, rolled, champ, holders) -> list[t
         group = dashboard_group(r.state)
         if group in ("promoted", "rejected"):
             m[group] += 1
-        if r.bound_gain_ppm is not None and r.state not in GAIN_HELD_STATES:
+        if r.bound_gain_ppm is not None and r.state not in UNPUBLISHED_STATES:
             best = m["best_bound_gain_ppm"]
             m["best_bound_gain_ppm"] = r.bound_gain_ppm if best is None else max(best, r.bound_gain_ppm)
             if r.id in below:
