@@ -312,8 +312,6 @@
      "max_lease_retries": 1,
      "quorum_wait_s": 604800,
      "max_quorum_reschedules": 1,
-     "review_s": 1209600,
-     "review_extension_s": 1209600,
      "registration_grace_s": 1209600,
      "upload_hold_s": 259200
     },

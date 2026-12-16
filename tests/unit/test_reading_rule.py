@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from ramspan_protocol.canonical import record_hash
 from ramspan_protocol.rules import ProfileVersion, ReadingRule
 
-from tests.conftest import ROOT
+from tests.conftest import ROOT, published_body
 
 
 def raw(version: str = "1.2.0") -> dict:
@@ -26,7 +26,8 @@ def test_a_profile_without_a_reading_section_is_rule_1_with_its_old_hash_and_jso
     assert p.rule_hash() == record_hash(
         p.model_dump(mode="json", by_alias=True, exclude={"reading", "checks"})
     )
-    assert p.rule_hash().startswith("6b4e6b4838b7")  # the hash Profile 1.2.0 was published with
+    # the hash Profile 1.2.0 was published with, from its body as stored
+    assert ProfileVersion.model_validate(published_body("1.2.0")).rule_hash().startswith("6b4e6b4838b7")
     assert ProfileVersion.model_validate(p.body()) == p
 
 

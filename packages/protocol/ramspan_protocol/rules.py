@@ -195,7 +195,13 @@ class StageEnvelope(Frozen):
 
 
 class Deadlines(Frozen):
-    """Bounded lifecycle. Durations in seconds."""
+    """Bounded lifecycle. Durations in seconds.
+
+    A version published earlier may carry more entries than this section defines. Nothing reads them, but they
+    are part of its published body: they load and are written back unchanged, so the version keeps the exact
+    rule hash it was published with. Each is a whole number of seconds."""
+
+    model_config = ConfigDict(frozen=True, extra="allow")
 
     invitation_ttl_s: int = 24 * 3600
     screen_start_target_s: int = 24 * 3600
@@ -205,9 +211,6 @@ class Deadlines(Frozen):
     max_lease_retries: int = 1
     quorum_wait_s: int = 7 * 24 * 3600
     max_quorum_reschedules: int = 1
-    # the next two stay in the published body, and so in its hash, of every profile version; nothing reads them
-    review_s: int = 14 * 24 * 3600
-    review_extension_s: int = 14 * 24 * 3600
     registration_grace_s: int = 14 * 24 * 3600
     second_reading_delay_s: int = Field(
         7200,
@@ -220,6 +223,13 @@ class Deadlines(Frozen):
         "nobody can know the traffic before the artifact and its admission are frozen",
     )
     upload_hold_s: int = 72 * 3600
+
+    @model_validator(mode="after")
+    def _whole_seconds(self) -> Deadlines:
+        for key, value in (self.model_extra or {}).items():
+            if not isinstance(value, int) or isinstance(value, bool):
+                raise ValueError(f"deadline {key} must be a whole number of seconds")
+        return self
 
 
 class Deployment(Frozen):

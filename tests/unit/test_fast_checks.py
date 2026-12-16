@@ -13,7 +13,7 @@ from ramspan_evaluator.bank import build_bank, pack_outcomes
 from ramspan_evaluator.target import StackParams
 from ramspan_protocol.rules import ProfileVersion
 
-from tests.conftest import ROOT
+from tests.conftest import ROOT, published_body
 
 
 def profile(version: str) -> ProfileVersion:
@@ -31,8 +31,8 @@ CAL = {
 
 
 def test_profile_1_4_is_its_own_version_and_older_hashes_stay():
-    assert profile("1.2.0").rule_hash().startswith("6b4e6b4838b7")
-    assert profile("1.3.0").rule_hash().startswith("4e3484bb77df")
+    assert ProfileVersion.model_validate(published_body("1.2.0")).rule_hash().startswith("6b4e6b4838b7")
+    assert ProfileVersion.model_validate(published_body("1.3.0")).rule_hash().startswith("4e3484bb77df")
     assert P14.rule_hash() not in (profile("1.2.0").rule_hash(), profile("1.3.0").rule_hash())
     assert "checks" not in profile("1.3.0").body() and P14.body()["checks"]["soak_minutes"] == 20
     assert P14.fast_checks and not profile("1.3.0").fast_checks
