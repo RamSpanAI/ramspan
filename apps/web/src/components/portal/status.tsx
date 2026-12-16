@@ -5,7 +5,7 @@ import clsx from "clsx";
 
 const TONE: Record<RequestStatus, "neutral" | "info" | "accent" | "ok"> = {
   submitted: "neutral",
-  in_review: "info",
+  checking: "info",
   accepted: "info",
   live: "accent",
   improved: "ok",

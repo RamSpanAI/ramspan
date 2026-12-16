@@ -50,8 +50,8 @@ Each request moves through these steps:
 
 | Step | What it means |
 |---|---|
-| Received | We have your request and will review it shortly. |
-| In review | We're reviewing your setup. |
+| Received | We have your request and will check it shortly. |
+| Checking | We're checking your setup. |
 | Accepted | Accepted. We're preparing your profile. |
 | Miners competing | Your profile is live. Miners are competing to make it faster. |
 | Faster engine ready | A verified faster engine is ready for your setup. |
@@ -63,7 +63,7 @@ on the request's page.
 - **Your target** shows on the request's page. We confirm it with you on a call; once we have, the page shows
   it as agreed with the RamSpan team. When an improvement reaches your target, we show it to you on your setup
   before anything is rolled out.
-- **Edit** the setup and notes while the request is Received or In review.
+- **Edit** the setup and notes while the request is Received or Checking.
 - **Withdraw** a request until it is deployed; you can add a reason.
 
 ## Live results

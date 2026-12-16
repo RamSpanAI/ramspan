@@ -141,7 +141,7 @@ def edit_request(
     ctx: AppContext = Depends(get_ctx),
     client: clients.Client = Depends(signed_in),
 ) -> dict:
-    """Change the setup or the notes while the request is Received or In review."""
+    """Change the setup or the notes while the request's status is Received or Checking."""
     return clients.edit_request(ctx, client, request_id, body)
 
 

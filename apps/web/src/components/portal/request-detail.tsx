@@ -273,9 +273,9 @@ function LiveResults({ profile }: { profile: ProfileLive }) {
 
 const PENDING: Record<string, string> = {
   submitted:
-    "Your GPU, model and engine differ from the profiles live today, so results start once a profile pins this setup. The team reviews it first.",
-  in_review:
-    "We're reviewing your setup. Once a profile pins your GPU, model and engine, miners compete on it and the results appear here.",
+    "Your GPU, model and engine differ from the profiles live today, so results start once a profile pins this setup. The team checks it first.",
+  checking:
+    "We're checking your setup. Once a profile pins your GPU, model and engine, miners compete on it and the results appear here.",
   accepted:
     "We're preparing a profile for your setup and measuring its tuned baseline. Results appear here as soon as miners compete on it.",
 };
@@ -621,10 +621,10 @@ function TargetPanel({ r }: { r: RequestDetail }) {
 const NEXT: Record<string, { title: string; body: string; cta?: string }> = {
   submitted: {
     title: "We're on it",
-    body: "The team reviews new requests and writes to you here. A call is the fastest way to share context.",
+    body: "The team checks new requests and writes to you here. A call is the fastest way to share context.",
     cta: "Book a call",
   },
-  in_review: {
+  checking: {
     title: "Talk it through",
     body: "We're sizing a profile for your setup. A short call helps us match your traffic closely.",
     cta: "Book a call",

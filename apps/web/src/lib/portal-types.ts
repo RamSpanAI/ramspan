@@ -42,7 +42,7 @@ export type Setup = {
 export type AgreedTarget = { gain_pct: number; at: string | null };
 
 export type RequestStatus =
-  "submitted" | "in_review" | "accepted" | "live" | "improved" | "deployed" | "declined" | "withdrawn";
+  "submitted" | "checking" | "accepted" | "live" | "improved" | "deployed" | "declined" | "withdrawn";
 
 export type RequestSummary = {
   id: string;
@@ -155,7 +155,7 @@ export type CallEmail = { status: "sending" | "off" | "held" | "unchanged"; to: 
 
 export const STATUS_LABEL: Record<RequestStatus, string> = {
   submitted: "Received",
-  in_review: "In review",
+  checking: "Checking",
   accepted: "Accepted",
   live: "Miners competing",
   improved: "Faster engine ready",
@@ -165,8 +165,8 @@ export const STATUS_LABEL: Record<RequestStatus, string> = {
 };
 
 export const STATUS_MESSAGE: Partial<Record<RequestStatus, string>> = {
-  submitted: "We have your request and will review it shortly.",
-  in_review: "We're reviewing your setup.",
+  submitted: "We have your request and will check it shortly.",
+  checking: "We're checking your setup.",
   accepted: "Accepted. We're preparing your profile.",
   live: "Your profile is live. Miners are competing to make it faster.",
   improved: "A verified faster engine is ready for your setup.",
@@ -175,7 +175,7 @@ export const STATUS_MESSAGE: Partial<Record<RequestStatus, string>> = {
 };
 
 /** The progress order every stepper follows. */
-export const STEPS: RequestStatus[] = ["submitted", "in_review", "accepted", "live", "improved", "deployed"];
+export const STEPS: RequestStatus[] = ["submitted", "checking", "accepted", "live", "improved", "deployed"];
 
 export function stepIndex(status: RequestStatus): number {
   return STEPS.indexOf(status);

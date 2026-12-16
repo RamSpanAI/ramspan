@@ -646,7 +646,7 @@ def password_help(
 
 STATUS_LABELS = {
     "submitted": "Received",
-    "in_review": "In review",
+    "checking": "Checking",
     "accepted": "Accepted",
     "live": "Miners competing",
     "improved": "Faster engine ready",
@@ -655,8 +655,8 @@ STATUS_LABELS = {
     "withdrawn": "Withdrawn",
 }
 STATUS_NOTES = {
-    "submitted": "We have your request and will review it shortly.",
-    "in_review": "We're reviewing your setup.",
+    "submitted": "We have your request and will check it shortly.",
+    "checking": "We're checking your setup.",
     "accepted": "Accepted. We're preparing your profile.",
     "live": "Your profile is live. Miners are competing to make it faster.",
     "improved": "A verified faster engine is ready for your setup.",
@@ -664,8 +664,8 @@ STATUS_NOTES = {
     "declined": "This request is closed.",
     "withdrawn": "You withdrew this request.",
 }
-EDITABLE = ("submitted", "in_review")
-WITHDRAWABLE = ("submitted", "in_review", "accepted", "live", "improved")
+EDITABLE = ("submitted", "checking")
+WITHDRAWABLE = ("submitted", "checking", "accepted", "live", "improved")
 DEPLOYABLE = ("accepted", "live", "improved", "deployed")
 
 GPUS = (
@@ -1209,7 +1209,7 @@ def get_request(ctx: AppContext, client: Client, request_id: str) -> dict:
 
 
 def edit_request(ctx: AppContext, client: Client, request_id: str, body: RequestEditIn) -> dict:
-    """A request's setup and notes can change while it is Received or In review."""
+    """A request's setup and notes can change while its status is Received or Checking."""
     sent = body.model_fields_set & {"setup", "notes"}
     if not sent or ("setup" in sent and body.setup is None and "notes" not in sent):
         raise ServiceError("invalid_input", "Please send the setup or the notes to change.", 422)
@@ -1219,7 +1219,7 @@ def edit_request(ctx: AppContext, client: Client, request_id: str, body: Request
         if r.status not in EDITABLE:
             raise ServiceError(
                 "not_editable",
-                f"Requests can be edited while they are Received or In review; this one is "
+                f"Requests can be edited while their status is Received or Checking; this one is "
                 f"{STATUS_LABELS[r.status]}.",
                 409,
             )
