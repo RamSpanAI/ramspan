@@ -51,7 +51,7 @@ def test_a_matching_setup_shows_the_live_profile_at_once(portal):
     req = send(portal, headers, notes="  Mostly chat traffic in Europe.  ")
     assert req["id"].startswith("req_")
     assert (req["status"], req["status_label"]) == ("submitted", "Received")
-    assert req["status_note"] == "We have your request and will review it shortly."
+    assert req["status_note"] == "We have your request and will check it shortly."
     assert req["title"] == "8 × H100 PCIe · Qwen/Qwen3.8-27B-FP8 · vLLM 0.34.0"
     assert req["matched"] is True and req["notes"] == "Mostly chat traffic in Europe."
     assert req["profile"]["gain_pct"] == 9.1
@@ -177,7 +177,7 @@ def test_the_list_holds_the_clients_own_requests_newest_first(portal):
     err(portal.get("/v1/client/requests/req_unknown", headers=ada), 404, "not_found")
 
 
-def test_edit_while_received_or_in_review(portal, portal_ctx):
+def test_edit_while_received_or_checking(portal, portal_ctx):
     headers, _ = sign_up(portal)
     req = send(portal, headers, OTHER_SETUP)
     r = portal.post(f"/v1/client/requests/{req['id']}", json={"setup": SETUP}, headers=headers)
@@ -188,12 +188,12 @@ def test_edit_while_received_or_in_review(portal, portal_ctx):
     assert [e["status"] for e in edited["events"]] == ["submitted", "submitted"]
     assert edited["events"][-1]["actor_kind"] == "client" and edited["events"][-1]["message"] is None
 
-    move_request(portal_ctx, req["id"], "in_review")
+    move_request(portal_ctx, req["id"], "checking")
     r = portal.post(f"/v1/client/requests/{req['id']}", json={"notes": "Peak at 09:00 UTC."}, headers=headers)
     edited = r.json()["request"]
-    assert edited["notes"] == "Peak at 09:00 UTC." and edited["status"] == "in_review"
+    assert edited["notes"] == "Peak at 09:00 UTC." and edited["status"] == "checking"
     assert edited["setup"]["gpu"]["model"] == "h100_pcie"  # unsent parts stay
-    assert edited["events"][-1]["status"] == "in_review" and edited["events"][-1]["actor_kind"] == "client"
+    assert edited["events"][-1]["status"] == "checking" and edited["events"][-1]["actor_kind"] == "client"
     cleared = portal.post(f"/v1/client/requests/{req['id']}", json={"notes": ""}, headers=headers).json()
     assert cleared["request"]["notes"] is None
 
@@ -247,13 +247,13 @@ def test_a_profile_still_in_preparation_shows_no_results_yet(portal, portal_ctx)
 def test_messages_and_a_closed_request(portal, portal_ctx):
     headers, _ = sign_up(portal)
     req = send(portal, headers, OTHER_SETUP)
-    move_request(portal_ctx, req["id"], "in_review", "Thanks, we are looking at your traffic shape.")
+    move_request(portal_ctx, req["id"], "checking", "Thanks, we are looking at your traffic shape.")
     move_request(portal_ctx, req["id"], "declined", "Thanks for the details; we will follow up by email.")
     got = get(portal, headers, req["id"])
     assert got["status_label"] == "Closed"
     assert got["status_note"] == "Thanks for the details; we will follow up by email."
     assert [(e["status_label"], e["actor_kind"], e["message"]) for e in got["events"][1:]] == [
-        ("In review", "team", "Thanks, we are looking at your traffic shape."),
+        ("Checking", "team", "Thanks, we are looking at your traffic shape."),
         ("Closed", "team", "Thanks for the details; we will follow up by email."),
     ]
     assert got["deploy"] is None and not got["can_edit"] and not got["can_withdraw"]

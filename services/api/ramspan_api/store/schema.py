@@ -461,7 +461,7 @@ Index("ix_audit_subject", audit_events.c.subject_type, audit_events.c.subject_id
 # an email address and a password; the site's servers call the API for them through the client door.
 REQUEST_STATES = (
     "submitted",
-    "in_review",
+    "checking",
     "accepted",
     "live",
     "improved",

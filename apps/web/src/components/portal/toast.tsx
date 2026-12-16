@@ -58,7 +58,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 const FLASH: Record<string, string> = {
-  sent: "Request sent. We'll review it shortly.",
+  sent: "Request sent. We'll check it shortly.",
   saved: "Changes saved.",
   booked: "Your call is booked.",
   moved: "Your call has a new time.",

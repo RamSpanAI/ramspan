@@ -31,7 +31,7 @@ import {
 
 const DRAFT_KEY = "rs-portal-draft-v1";
 const STEP_NAMES = ["GPUs", "Model & engine", "Traffic", "Goals"] as const;
-const REVIEW = 5;
+const CHECK_STEP = 5;
 
 /** The wizard's working copy: strings for every text box, so half-typed numbers survive. */
 type W = {
@@ -173,7 +173,7 @@ function validate(step: number, w: W): Errors {
 
 type Draft = { v: 1; step: number; setup: Partial<Setup>; notes: string; saved_at?: string };
 
-/** An existing request to change; `step` opens one step first instead of the review. */
+/** An existing request to change; `step` opens one step first instead of Check and send. */
 type Edit = { id: string; setup: Setup; notes: string; step?: number };
 
 /** GPUs, model, engine and target handed over by the Savings page. */
@@ -240,9 +240,9 @@ function Wizard({
           : EMPTY,
   );
   const [step, setStep] = useState(() =>
-    edit ? (edit.step ?? REVIEW) : Math.min(Math.max(restored?.step ?? 1, 1), REVIEW),
+    edit ? (edit.step ?? CHECK_STEP) : Math.min(Math.max(restored?.step ?? 1, 1), CHECK_STEP),
   );
-  const [visited, setVisited] = useState(() => (edit ? REVIEW : (restored?.step ?? 1)));
+  const [visited, setVisited] = useState(() => (edit ? CHECK_STEP : (restored?.step ?? 1)));
   const [errors, setErrors] = useState<Errors>({});
   const [savedAt, setSavedAt] = useState<string | null>(restored?.saved_at ?? null);
   const [showRestored, setShowRestored] = useState(Boolean(restored));
@@ -431,7 +431,7 @@ function Wizard({
                   </span>
                 )}
                 <button type="submit" className={btn({ variant: "primary" })}>
-                  {step === 4 ? "Review" : "Continue"} <ArrowRight size={16} />
+                  {step === 4 ? "Check details" : "Continue"} <ArrowRight size={16} />
                 </button>
               </div>
             </div>
@@ -443,7 +443,7 @@ function Wizard({
           </div>
         </form>
       ) : (
-        <Review
+        <CheckAndSend
           w={w}
           options={options}
           onEdit={go}
@@ -462,7 +462,7 @@ function Wizard({
 /* ── Progress ────────────────────────────────────────────────────────────────────────────────────── */
 
 function Progress({ step, visited, onGo }: { step: number; visited: number; onGo: (n: number) => void }) {
-  const all = [...STEP_NAMES, "Review"];
+  const all = [...STEP_NAMES, "Check and send"];
   return (
     <nav aria-label="Request steps">
       <div className="sm:hidden">
@@ -1254,9 +1254,9 @@ function TargetField({ value, onChange, error }: { value: string; onChange: (v: 
   );
 }
 
-/* ── Review ──────────────────────────────────────────────────────────────────────────────────────── */
+/* ── Check and send ──────────────────────────────────────────────────────────────────────────────── */
 
-function Review({
+function CheckAndSend({
   w,
   options,
   onEdit,
@@ -1359,12 +1359,12 @@ function Review({
             tabIndex={-1}
             className="font-display mt-2 text-[26px] leading-tight text-text outline-none sm:text-[30px]"
           >
-            {edit ? "Check your changes" : "Review and send"}
+            {edit ? "Check your changes" : "Check and send"}
           </h2>
           <p className="mt-1.5 text-[14.5px] text-muted">
             {edit
               ? "Save to update your request. The team sees the new version straight away."
-              : "Check the details. You can change them while your request is received or in review."}
+              : "Check the details. You can still change them while your request is received or being checked."}
           </p>
         </div>
         <div className="divide-y divide-line">

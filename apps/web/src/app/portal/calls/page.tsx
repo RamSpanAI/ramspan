@@ -66,7 +66,7 @@ export default async function CallsPage() {
             </span>
             <p className="font-display mt-5 text-[24px] text-text">Your calendar with us is clear</p>
             <p className="mx-auto mt-2 max-w-md text-[14.5px] leading-relaxed text-muted">
-              Book a call to talk through your setup, review results or plan a rollout. It takes a minute to pick a
+              Book a call to talk through your setup, go through results or plan a rollout. It takes a minute to pick a
               time.
             </p>
             <Link href="/portal/calls/book" className={btn({ variant: "primary", className: "mt-7" })}>
